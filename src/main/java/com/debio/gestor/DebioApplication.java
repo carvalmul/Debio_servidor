@@ -1,4 +1,4 @@
-package com.debio;
+package com.debio.gestor;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
