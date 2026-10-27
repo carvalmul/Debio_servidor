@@ -15,6 +15,7 @@ public class Deuda {
     private String concepto;
     @Positive
     private double importe;
+    private boolean pagada;
 
     public Deuda(String personaDeudora, String personaAcreedora,
                  String concepto, double importe) {
@@ -62,5 +63,13 @@ public class Deuda {
 
     public void setImporte(double importe) {
         this.importe = importe;
+    }
+
+    public boolean isPagada() {
+        return pagada;
+    }
+
+    public void setPagada(boolean pagada) {
+        this.pagada = pagada;
     }
 }
