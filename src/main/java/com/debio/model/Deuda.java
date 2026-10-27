@@ -1,23 +1,30 @@
 package com.debio.model;
 
-// validaciones
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 
 public class Deuda {
 
     private Long id;
+
     @NotBlank
     private String personaDeudora;
+
     @NotBlank
     private String personaAcreedora;
+
     @NotBlank
     private String concepto;
+
     @Positive
     private double importe;
 
-    public Deuda(String personaDeudora, String personaAcreedora,
-                 String concepto, double importe) {
+    private boolean pagada;
+
+    public Deuda(String personaDeudora,
+                 String personaAcreedora,
+                 String concepto,
+                 double importe) {
         this.personaDeudora = personaDeudora;
         this.personaAcreedora = personaAcreedora;
         this.concepto = concepto;
@@ -62,5 +69,13 @@ public class Deuda {
 
     public void setImporte(double importe) {
         this.importe = importe;
+    }
+
+    public boolean isPagada() {
+        return pagada;
+    }
+
+    public void setPagada(boolean pagada) {
+        this.pagada = pagada;
     }
 }

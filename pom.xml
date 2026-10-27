@@ -17,34 +17,29 @@
     <artifactId>debio</artifactId>
     <version>0.0.1-SNAPSHOT</version>
 
-    <name>debio</name>
-    <description>Aplicación para gestionar deudas entre amigos</description>
+    <name>Debio</name>
+    <description>Aplicacion para gestionar deudas y pagos</description>
 
     <properties>
         <java.version>21</java.version>
     </properties>
 
     <dependencies>
-
-        <!-- Desarrollo de la aplicación web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
-        <!-- Validación de datos -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
-        <!-- Pruebas automáticas -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
-
     </dependencies>
 
     <build>
