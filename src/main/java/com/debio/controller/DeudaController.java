@@ -1,11 +1,11 @@
 package com.debio.controller;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import com.debio.dto.CrearDeudaDTO;
 import com.debio.dto.DeudaDTO;
 import com.debio.model.Deuda;
+import com.debio.service.DeudaService;
 
 import jakarta.validation.Valid;
 
@@ -16,157 +16,105 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class DeudaController {
 
-    private List<Deuda> deudas = new ArrayList<>();
-    private Long siguienteId = 1L;
+    private final DeudaService deudaService;
+
+    // INYECCIÓN DE DEPENDENCIAS
+
+    public DeudaController(DeudaService deudaService) {
+        this.deudaService = deudaService;
+    }
+
+    // LISTAR TODAS LAS DEUDAS
 
     @GetMapping("/deudas")
     public List<DeudaDTO> listarDeudas() {
-        List<DeudaDTO> resultado = new ArrayList<>();
-
-        for (Deuda deuda : deudas) {
-            resultado.add(convertirADTO(deuda));
-        }
-
-        return resultado;
+        return deudaService.listarDeudas();
     }
+
+    // OBTENER UNA DEUDA POR ID
 
     @GetMapping("/deudas/{id}")
     public DeudaDTO obtenerDeuda(@PathVariable Long id) {
-        for (Deuda deuda : deudas) {
-            if (deuda.getId().equals(id)) {
-                return convertirADTO(deuda);
-            }
+        DeudaDTO deuda = deudaService.obtenerDeuda(id);
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Deuda no encontrada"
+            );
         }
 
-        throw new ResponseStatusException(
-            HttpStatus.NOT_FOUND,
-            "Deuda no encontrada"
-        );
+        return deuda;
     }
+
+    // CREAR UNA DEUDA
 
     @PostMapping("/deudas")
     public DeudaDTO crearDeuda(
             @Valid @RequestBody CrearDeudaDTO datos) {
-
-        Deuda deuda = new Deuda(
-            datos.getPersonaDeudora(),
-            datos.getPersonaAcreedora(),
-            datos.getConcepto(),
-            datos.getImporte()
-        );
-
-        deuda.setId(siguienteId);
-        siguienteId++;
-
-        deudas.add(deuda);
-
-        return convertirADTO(deuda);
+        return deudaService.crearDeuda(datos);
     }
+
+    // ACTUALIZAR UNA DEUDA
 
     @PutMapping("/deudas/{id}")
     public DeudaDTO actualizarDeuda(
             @PathVariable Long id,
             @Valid @RequestBody Deuda deudaModificada) {
 
-        for (Deuda deuda : deudas) {
-            if (deuda.getId().equals(id)) {
-                deuda.setPersonaDeudora(
-                    deudaModificada.getPersonaDeudora()
-                );
-                deuda.setPersonaAcreedora(
-                    deudaModificada.getPersonaAcreedora()
-                );
-                deuda.setConcepto(
-                    deudaModificada.getConcepto()
-                );
-                deuda.setImporte(
-                    deudaModificada.getImporte()
-                );
-                deuda.setPagada(
-                    deudaModificada.isPagada()
-                );
+        DeudaDTO deuda = deudaService.actualizarDeuda(id, deudaModificada);
 
-                return convertirADTO(deuda);
-            }
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Deuda no encontrada"
+            );
         }
 
-        throw new ResponseStatusException(
-            HttpStatus.NOT_FOUND,
-            "Deuda no encontrada"
-        );
+        return deuda;
     }
+
+    // ELIMINAR UNA DEUDA
 
     @DeleteMapping("/deudas/{id}")
     public DeudaDTO eliminarDeuda(@PathVariable Long id) {
-        for (Deuda deuda : deudas) {
-            if (deuda.getId().equals(id)) {
-                deudas.remove(deuda);
-                return convertirADTO(deuda);
-            }
+        DeudaDTO deuda = deudaService.eliminarDeuda(id);
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Deuda no encontrada"
+            );
         }
 
-        throw new ResponseStatusException(
-            HttpStatus.NOT_FOUND,
-            "Deuda no encontrada"
-        );
+        return deuda;
     }
 
-    @GetMapping("/deudas/pendientes")
-    public List<DeudaDTO> listarDeudasPendientes() {
-        List<DeudaDTO> resultado = new ArrayList<>();
-
-        for (Deuda deuda : deudas) {
-            if (!deuda.isPagada()) {
-                resultado.add(convertirADTO(deuda));
-            }
-        }
-
-        return resultado;
-    }
-
-    @GetMapping("/deudas/total-pendiente")
-    public double calcularTotalPendiente() {
-        double total = 0;
-
-        for (Deuda deuda : deudas) {
-            if (!deuda.isPagada()) {
-                total += deuda.getImporte();
-            }
-        }
-
-        return total;
-    }
+    // CALCULAR TOTAL QUE DEBO
 
     @GetMapping("/deudas/total-que-debo")
-    public double calcularTotalQueDebo() {
-        double total = 0;
-
-        for (Deuda deuda : deudas) {
-            if (!deuda.isPagada()
-                    && deuda.getPersonaDeudora()
-                            .equalsIgnoreCase("Carlos")) {
-                total += deuda.getImporte();
-            }
-        }
-
-        return total;
+    public double calcularTotalQueDebo(@RequestParam String persona) {
+        return deudaService.calcularTotalQueDebo(persona);
     }
 
-    private DeudaDTO convertirADTO(Deuda deuda) {
-        return new DeudaDTO(
-            deuda.getId(),
-            deuda.getPersonaDeudora(),
-            deuda.getPersonaAcreedora(),
-            deuda.getConcepto(),
-            deuda.getImporte(),
-            deuda.isPagada()
-        );
+    // CALCULAR TOTAL QUE ME DEBEN
+
+    @GetMapping("/deudas/total-que-me-deben")
+    public double calcularTotalQueMeDeben(@RequestParam String persona) {
+        return deudaService.calcularTotalQueMeDeben(persona);
     }
 
+    // CALCULAR SALDO NETO
+
+    @GetMapping("/deudas/saldo-neto")
+    public double calcularSaldoNeto(@RequestParam String persona) {
+        return deudaService.calcularSaldoNeto(persona);
+    }
 }
