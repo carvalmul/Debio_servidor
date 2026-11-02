@@ -7,13 +7,10 @@ public class CrearDeudaDTO {
 
     @NotBlank
     private String personaDeudora;
-
     @NotBlank
     private String personaAcreedora;
-
     @NotBlank
-    private String concepto;
-
+    private String concepto;    
     @Positive
     private double importe;
 

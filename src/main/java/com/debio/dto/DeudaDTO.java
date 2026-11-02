@@ -9,12 +9,9 @@ public class DeudaDTO {
     private double importe;
     private boolean pagada;
 
-    public DeudaDTO(Long id,
-                    String personaDeudora,
-                    String personaAcreedora,
-                    String concepto,
-                    double importe,
-                    boolean pagada) {
+    public DeudaDTO(Long id, String personaDeudora,
+                    String personaAcreedora, String concepto,
+                    double importe, boolean pagada) {
         this.id = id;
         this.personaDeudora = personaDeudora;
         this.personaAcreedora = personaAcreedora;

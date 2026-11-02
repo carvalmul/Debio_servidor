@@ -6,19 +6,14 @@ import jakarta.validation.constraints.Positive;
 public class Deuda {
 
     private Long id;
-
     @NotBlank
     private String personaDeudora;
-
     @NotBlank
     private String personaAcreedora;
-
     @NotBlank
     private String concepto;
-
     @Positive
     private double importe;
-
     private boolean pagada;
 
     public Deuda(String personaDeudora,
