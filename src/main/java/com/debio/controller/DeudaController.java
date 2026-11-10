@@ -4,7 +4,6 @@ import java.util.List;
 
 import com.debio.dto.CrearDeudaDTO;
 import com.debio.dto.DeudaDTO;
-import com.debio.model.Deuda;
 import com.debio.service.DeudaService;
 
 import jakarta.validation.Valid;
@@ -67,7 +66,7 @@ public class DeudaController {
     @PutMapping("/deudas/{id}")
     public DeudaDTO actualizarDeuda(
             @PathVariable Long id,
-            @Valid @RequestBody Deuda deudaModificada) {
+            @Valid @RequestBody CrearDeudaDTO deudaModificada) {
 
         DeudaDTO deuda = deudaService.actualizarDeuda(id, deudaModificada);
 

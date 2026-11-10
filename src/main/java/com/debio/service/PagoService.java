@@ -68,6 +68,13 @@ public class PagoService {
 
     // CONSULTAR LOS PAGOS DE UNA DEUDA
     public List<PagoDTO> buscarPagosPorDeuda(Long deudaId) {
+        Deuda deuda = deudaRepository.buscarPorId(deudaId);
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Deuda no encontrada");
+        }
+
         List<Pago> pagos = pagoRepository.buscarPorDeudaId(deudaId);
         List<PagoDTO> resultado = new ArrayList<>();
         for (Pago pago : pagos) {
@@ -90,7 +97,7 @@ public class PagoService {
     }
 
     // ACTUALIZAR UN PAGO
-    public Pago actualizarPago(Long deudaId, Long pagoId, double nuevoImporte) {
+    public PagoDTO actualizarPago(Long deudaId, Long pagoId, double nuevoImporte) {
 
         Pago pago = pagoRepository.buscarPorId(pagoId);
 
@@ -114,9 +121,15 @@ public class PagoService {
 
         double pendienteSinEstePago = totalPagado - pago.getImporte();
 
+        Deuda deuda = deudaRepository.buscarPorId(pago.getDeudaId());
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Deuda no encontrada");
+        }
+
         double importeDisponible =
-            deudaRepository.buscarPorId(pago.getDeudaId()).getImporte()
-            - pendienteSinEstePago;
+            deuda.getImporte() - pendienteSinEstePago;
 
         if (nuevoImporte > importeDisponible) {
             throw new ResponseStatusException(
@@ -128,11 +141,11 @@ public class PagoService {
 
         actualizarEstadoDeuda(pago.getDeudaId());
 
-        return pago;
+        return convertirADTO(pago);
     }
 
     // ELIMINAR UN PAGO
-    public Pago eliminarPago(Long deudaId, Long pagoId) {
+    public PagoDTO eliminarPago(Long deudaId, Long pagoId) {
         Pago pago = pagoRepository.buscarPorId(pagoId);
 
         if (pago == null) {
@@ -147,7 +160,7 @@ public class PagoService {
 
         pagoRepository.eliminar(pagoId);
         actualizarEstadoDeuda(deudaId);
-        return pago;
+        return convertirADTO(pago);
     }
 
     public PagoDTO convertirADTO(Pago pago) {
@@ -163,6 +176,11 @@ public class PagoService {
     private void actualizarEstadoDeuda(Long deudaId) {
 
         Deuda deuda = deudaRepository.buscarPorId(deudaId);
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Deuda no encontrada");
+        }
 
         double totalPagado = calcularTotalPagado(deudaId);
 

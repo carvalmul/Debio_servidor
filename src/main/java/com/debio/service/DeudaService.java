@@ -3,7 +3,9 @@ package com.debio.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.debio.dto.CrearDeudaDTO;
 import com.debio.dto.DeudaDTO;
@@ -66,15 +68,25 @@ public class DeudaService {
 
     // ACTUALIZAR UNA DEUDA
 
-    public DeudaDTO actualizarDeuda(Long id, Deuda deudaModificada) {
+    public DeudaDTO actualizarDeuda(Long id, CrearDeudaDTO deudaModificada) {
         Deuda deuda = deudaRepository.buscarPorId(id);
 
         if (deuda != null) {
+            double totalPagado = calcularTotalPagado(id);
+
+            if (deudaModificada.getImporte() < totalPagado) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El nuevo importe no puede ser inferior al total ya pagado"
+                );
+            }
+
             deuda.setPersonaDeudora(deudaModificada.getPersonaDeudora());
             deuda.setPersonaAcreedora(deudaModificada.getPersonaAcreedora());
             deuda.setConcepto(deudaModificada.getConcepto());
             deuda.setImporte(deudaModificada.getImporte());
-            deuda.setPagada(deudaModificada.isPagada());
+
+            deuda.setPagada(totalPagado >= deuda.getImporte());
 
             return convertirADTO(deuda);
         }
@@ -88,8 +100,10 @@ public class DeudaService {
         Deuda deuda = deudaRepository.buscarPorId(id);
 
         if (deuda != null) {
+            DeudaDTO deudaEliminada = convertirADTO(deuda);
+            pagoRepository.eliminarPorDeudaId(id);
             deudaRepository.eliminar(id);
-            return convertirADTO(deuda);
+            return deudaEliminada;
         }
 
         return null;
@@ -103,7 +117,7 @@ public class DeudaService {
         for (Deuda deuda : deudaRepository.buscarTodas()) {
             if (deuda.getPersonaDeudora().equalsIgnoreCase(persona)
                     && !deuda.isPagada()) {
-                total += deuda.getImporte();
+                total += calcularImportePendiente(deuda);
             }
         }
 
@@ -118,7 +132,7 @@ public class DeudaService {
         for (Deuda deuda : deudaRepository.buscarTodas()) {
             if (deuda.getPersonaAcreedora().equalsIgnoreCase(persona)
                     && !deuda.isPagada()) {
-                total += deuda.getImporte();
+                total += calcularImportePendiente(deuda);
             }
         }
 
@@ -162,6 +176,11 @@ public class DeudaService {
         }
 
         return total;
+    }
+
+    private double calcularImportePendiente(Deuda deuda) {
+        double pendiente = deuda.getImporte() - calcularTotalPagado(deuda.getId());
+        return Math.max(0, pendiente);
     }
 
 }
