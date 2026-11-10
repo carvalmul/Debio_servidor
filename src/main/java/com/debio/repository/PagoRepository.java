@@ -1,4 +1,3 @@
-
 package com.debio.repository;
 
 import java.util.ArrayList;
@@ -60,6 +59,11 @@ public class PagoRepository {
         }
 
         return false;
+    }
+
+    // ELIMINAR TODOS LOS PAGOS DE UNA DEUDA
+    public void eliminarPorDeudaId(Long deudaId) {
+        pagos.removeIf(pago -> pago.getDeudaId().equals(deudaId));
     }
 
 }
