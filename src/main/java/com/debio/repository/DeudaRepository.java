@@ -54,4 +54,15 @@ public class DeudaRepository {
 
         return false;
     }
+
+    public boolean tieneDeudas(Long personaId) {
+        for (Deuda deuda : deudas) {
+            if (deuda.getPersonaDeudoraId().equals(personaId)
+                    || deuda.getPersonaAcreedoraId().equals(personaId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

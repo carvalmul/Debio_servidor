@@ -3,6 +3,8 @@ package com.debio.dto;
 public class DeudaDTO {
 
     private Long id;
+    private Long personaDeudoraId;
+    private Long personaAcreedoraId;
     private String personaDeudora;
     private String personaAcreedora;
     private String concepto;
@@ -11,12 +13,15 @@ public class DeudaDTO {
     private double totalPagado;
     private double importePendiente;
 
-    public DeudaDTO(Long id, String personaDeudora,
+    public DeudaDTO(Long id, Long personaDeudoraId,
+                    Long personaAcreedoraId, String personaDeudora,
                     String personaAcreedora, String concepto,
                     double importe, boolean pagada,
                     double totalPagado, double importePendiente) {
 
         this.id = id;
+        this.personaDeudoraId = personaDeudoraId;
+        this.personaAcreedoraId = personaAcreedoraId;
         this.personaDeudora = personaDeudora;
         this.personaAcreedora = personaAcreedora;
         this.concepto = concepto;
@@ -28,6 +33,14 @@ public class DeudaDTO {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getPersonaDeudoraId() {
+        return personaDeudoraId;
+    }
+
+    public Long getPersonaAcreedoraId() {
+        return personaAcreedoraId;
     }
 
     public String getPersonaDeudora() {

@@ -6,22 +6,20 @@ import jakarta.validation.constraints.Positive;
 public class Deuda {
 
     private Long id;
-    @NotBlank
-    private String personaDeudora;
-    @NotBlank
-    private String personaAcreedora;
+    private Long personaDeudoraId;
+    private Long personaAcreedoraId;
     @NotBlank
     private String concepto;
     @Positive
     private double importe;
     private boolean pagada;
 
-    public Deuda(String personaDeudora,
-                 String personaAcreedora,
+    public Deuda(Long personaDeudoraId,
+                 Long personaAcreedoraId,
                  String concepto,
                  double importe) {
-        this.personaDeudora = personaDeudora;
-        this.personaAcreedora = personaAcreedora;
+        this.personaDeudoraId = personaDeudoraId;
+        this.personaAcreedoraId = personaAcreedoraId;
         this.concepto = concepto;
         this.importe = importe;
     }
@@ -34,20 +32,20 @@ public class Deuda {
         this.id = id;
     }
 
-    public String getPersonaDeudora() {
-        return personaDeudora;
+    public Long getPersonaDeudoraId() {
+        return personaDeudoraId;
     }
 
-    public void setPersonaDeudora(String personaDeudora) {
-        this.personaDeudora = personaDeudora;
+    public void setPersonaDeudoraId(Long personaDeudoraId) {
+        this.personaDeudoraId = personaDeudoraId;
     }
 
-    public String getPersonaAcreedora() {
-        return personaAcreedora;
+    public Long getPersonaAcreedoraId() {
+        return personaAcreedoraId;
     }
 
-    public void setPersonaAcreedora(String personaAcreedora) {
-        this.personaAcreedora = personaAcreedora;
+    public void setPersonaAcreedoraId(Long personaAcreedoraId) {
+        this.personaAcreedoraId = personaAcreedoraId;
     }
 
     public String getConcepto() {
