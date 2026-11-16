@@ -13,18 +13,22 @@ import com.debio.model.Deuda;
 import com.debio.repository.DeudaRepository;
 import com.debio.model.Pago;
 import com.debio.repository.PagoRepository;
+import com.debio.model.Persona;
+import com.debio.repository.PersonaRepository;
 
 @Service
 public class DeudaService {
 
     private final DeudaRepository deudaRepository;
     private final PagoRepository pagoRepository;
+    private final PersonaRepository personaRepository;
 
     // INYECCIÓN DE DEPENDENCIAS
 
-    public DeudaService(DeudaRepository deudaRepository, PagoRepository pagoRepository) {
+    public DeudaService( DeudaRepository deudaRepository, PagoRepository pagoRepository, PersonaRepository personaRepository) {
         this.deudaRepository = deudaRepository;
         this.pagoRepository = pagoRepository;
+        this.personaRepository = personaRepository;
     }
 
     // LISTAR TODAS LAS DEUDAS
@@ -52,11 +56,33 @@ public class DeudaService {
     }
 
     // CREAR UNA DEUDA
-
     public DeudaDTO crearDeuda(CrearDeudaDTO datos) {
+        // Buscar al deudor
+        Persona deudor = personaRepository.buscarPorId(
+            datos.getPersonaDeudoraId()
+        );
+        // Buscar al acreedor
+        Persona acreedor = personaRepository.buscarPorId(
+            datos.getPersonaAcreedoraId()
+        );
+        // Comprobar que ambas personas existen
+        if (deudor == null || acreedor == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Una de las personas indicadas no existe"
+            );
+        }
+        // Comprobar que no sean la misma persona
+        if (deudor.getId().equals(acreedor.getId())) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Una persona no puede deberse dinero a sí misma"
+            );
+        }
+        // Crear la deuda
         Deuda deuda = new Deuda(
-            datos.getPersonaDeudora(),
-            datos.getPersonaAcreedora(),
+            deudor.getId(),
+            acreedor.getId(),
             datos.getConcepto(),
             datos.getImporte()
         );
@@ -67,13 +93,33 @@ public class DeudaService {
     }
 
     // ACTUALIZAR UNA DEUDA
-
     public DeudaDTO actualizarDeuda(Long id, CrearDeudaDTO deudaModificada) {
         Deuda deuda = deudaRepository.buscarPorId(id);
 
         if (deuda != null) {
+            // Buscar al deudor y al acreedor
+            Persona deudor = personaRepository.buscarPorId(
+                deudaModificada.getPersonaDeudoraId()
+            );
+            Persona acreedor = personaRepository.buscarPorId(
+                deudaModificada.getPersonaAcreedoraId()
+            );
+            // Comprobar que ambas personas existen
+            if (deudor == null || acreedor == null) {
+                throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Una de las personas indicadas no existe"
+                );
+            }
+            // Comprobar que no sean la misma persona
+            if (deudor.getId().equals(acreedor.getId())) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Una persona no puede deberse dinero a sí misma"
+                );
+            }
+            // Comprobar que el importe no sea inferior a lo pagado
             double totalPagado = calcularTotalPagado(id);
-
             if (deudaModificada.getImporte() < totalPagado) {
                 throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -81,8 +127,9 @@ public class DeudaService {
                 );
             }
 
-            deuda.setPersonaDeudora(deudaModificada.getPersonaDeudora());
-            deuda.setPersonaAcreedora(deudaModificada.getPersonaAcreedora());
+            // Actualizar los datos
+            deuda.setPersonaDeudoraId(deudor.getId());
+            deuda.setPersonaAcreedoraId(acreedor.getId());
             deuda.setConcepto(deudaModificada.getConcepto());
             deuda.setImporte(deudaModificada.getImporte());
 
@@ -111,11 +158,12 @@ public class DeudaService {
 
     // CALCULAR TOTAL QUE DEBO
 
-    public double calcularTotalQueDebo(String persona) {
+    public double calcularTotalQueDebo(Long personaId) {
+        validarPersonaExiste(personaId);
         double total = 0;
 
         for (Deuda deuda : deudaRepository.buscarTodas()) {
-            if (deuda.getPersonaDeudora().equalsIgnoreCase(persona)
+            if (deuda.getPersonaDeudoraId().equals(personaId)
                     && !deuda.isPagada()) {
                 total += calcularImportePendiente(deuda);
             }
@@ -126,11 +174,12 @@ public class DeudaService {
 
     // CALCULAR TOTAL QUE ME DEBEN
 
-    public double calcularTotalQueMeDeben(String persona) {
+    public double calcularTotalQueMeDeben(Long personaId) {
+        validarPersonaExiste(personaId);
         double total = 0;
 
         for (Deuda deuda : deudaRepository.buscarTodas()) {
-            if (deuda.getPersonaAcreedora().equalsIgnoreCase(persona)
+            if (deuda.getPersonaAcreedoraId().equals(personaId)
                     && !deuda.isPagada()) {
                 total += calcularImportePendiente(deuda);
             }
@@ -141,30 +190,14 @@ public class DeudaService {
 
     // CALCULAR SALDO NETO
 
-    public double calcularSaldoNeto(String persona) {
-        double totalQueDebo = calcularTotalQueDebo(persona);
-        double totalQueMeDeben = calcularTotalQueMeDeben(persona);
+    public double calcularSaldoNeto(Long personaId) {
+        validarPersonaExiste(personaId);
+
+        double totalQueDebo = calcularTotalQueDebo(personaId);
+        double totalQueMeDeben = calcularTotalQueMeDeben(personaId);
 
         return totalQueMeDeben - totalQueDebo;
     }
-
-    // CONVERTIR DEUDA A DTO
-
-    private DeudaDTO convertirADTO(Deuda deuda) {
-        double totalPagado = calcularTotalPagado(deuda.getId());
-        double importePendiente = deuda.getImporte() - totalPagado;
-        return new DeudaDTO(
-            deuda.getId(),
-            deuda.getPersonaDeudora(),
-            deuda.getPersonaAcreedora(),
-            deuda.getConcepto(),
-            deuda.getImporte(),
-            deuda.isPagada(),
-            totalPagado,
-            importePendiente
-        );
-    }
-
 
     public double calcularTotalPagado(Long deudaId) {
         double total = 0;
@@ -181,6 +214,46 @@ public class DeudaService {
     private double calcularImportePendiente(Deuda deuda) {
         double pendiente = deuda.getImporte() - calcularTotalPagado(deuda.getId());
         return Math.max(0, pendiente);
+    }
+
+    private void validarPersonaExiste(Long personaId) {
+        Persona persona = personaRepository.buscarPorId(personaId);
+
+        if (persona == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Persona no encontrada"
+            );
+        }
+    }
+
+    // CONVERTIR DEUDA A DTO
+    private DeudaDTO convertirADTO(Deuda deuda) {
+        
+        Persona deudor = personaRepository.buscarPorId(deuda.getPersonaDeudoraId());
+        Persona acreedor = personaRepository.buscarPorId(deuda.getPersonaAcreedoraId());
+        if (deudor == null || acreedor == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "No se ha encontrado una persona asociada a la deuda"
+            );
+        }
+
+        double totalPagado = calcularTotalPagado(deuda.getId());
+        double importePendiente = calcularImportePendiente(deuda);
+
+        return new DeudaDTO(
+            deuda.getId(),
+            deuda.getPersonaDeudoraId(),
+            deuda.getPersonaAcreedoraId(),
+            deudor.getNombre(),
+            acreedor.getNombre(),
+            deuda.getConcepto(),
+            deuda.getImporte(),
+            deuda.isPagada(),
+            totalPagado,
+            importePendiente
+        );
     }
 
 }

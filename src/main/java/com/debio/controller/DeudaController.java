@@ -99,21 +99,21 @@ public class DeudaController {
     // CALCULAR TOTAL QUE DEBO
 
     @GetMapping("/deudas/total-que-debo")
-    public double calcularTotalQueDebo(@RequestParam String persona) {
-        return deudaService.calcularTotalQueDebo(persona);
+    public double calcularTotalQueDebo(@RequestParam Long personaId) {
+        return deudaService.calcularTotalQueDebo(personaId);
     }
 
     // CALCULAR TOTAL QUE ME DEBEN
 
     @GetMapping("/deudas/total-que-me-deben")
-    public double calcularTotalQueMeDeben(@RequestParam String persona) {
-        return deudaService.calcularTotalQueMeDeben(persona);
+    public double calcularTotalQueMeDeben(@RequestParam Long personaId) {
+        return deudaService.calcularTotalQueMeDeben(personaId);
     }
 
     // CALCULAR SALDO NETO
 
     @GetMapping("/deudas/saldo-neto")
-    public double calcularSaldoNeto(@RequestParam String persona) {
-        return deudaService.calcularSaldoNeto(persona);
+    public double calcularSaldoNeto(@RequestParam Long personaId) {
+        return deudaService.calcularSaldoNeto(personaId);
     }
 }

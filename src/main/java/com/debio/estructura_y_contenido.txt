@@ -1,0 +1,1560 @@
+ESTRUCTURA DE CARPETAS Y CONTENIDO DE ARCHIVOS
+Carpeta analizada: /home/carvalmul/Escriptori/Debio/src/main/java/com/debio
+Fecha: dilluns, 16 de novembre de 2026, 16:22:44 CET
+
+========================================
+1. ESTRUCTURA DE CARPETAS
+========================================
+[CARPETA] /
+[CARPETA] controller/
+[CARPETA] dto/
+[CARPETA] model/
+[CARPETA] repository/
+[CARPETA] service/
+[ARCHIVO] controller/DeudaController.java
+[ARCHIVO] controller/PagoController.java
+[ARCHIVO] controller/PersonaController.java
+[ARCHIVO] DebioApplication.java
+[ARCHIVO] dto/CrearDeudaDTO.java
+[ARCHIVO] dto/CrearPersonaDTO.java
+[ARCHIVO] dto/DeudaDTO.java
+[ARCHIVO] dto/PagoDTO.java
+[ARCHIVO] dto/PersonaDTO.java
+[ARCHIVO] generar_estructura.sh
+[ARCHIVO] model/Deuda.java
+[ARCHIVO] model/Pago.java
+[ARCHIVO] model/Persona.java
+[ARCHIVO] repository/DeudaRepository.java
+[ARCHIVO] repository/PagoRepository.java
+[ARCHIVO] repository/PersonaRepository.java
+[ARCHIVO] service/DeudaService.java
+[ARCHIVO] service/PagoService.java
+[ARCHIVO] service/PersonaService.java
+
+========================================
+2. CONTENIDO DE LOS ARCHIVOS
+========================================
+
+----------------------------------------
+ARCHIVO: controller/DeudaController.java
+----------------------------------------
+package com.debio.controller;
+
+import java.util.List;
+
+import com.debio.dto.CrearDeudaDTO;
+import com.debio.dto.DeudaDTO;
+import com.debio.service.DeudaService;
+
+import jakarta.validation.Valid;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+public class DeudaController {
+
+    private final DeudaService deudaService;
+
+    // INYECCIÓN DE DEPENDENCIAS
+
+    public DeudaController(DeudaService deudaService) {
+        this.deudaService = deudaService;
+    }
+
+    // LISTAR TODAS LAS DEUDAS
+
+    @GetMapping("/deudas")
+    public List<DeudaDTO> listarDeudas() {
+        return deudaService.listarDeudas();
+    }
+
+    // OBTENER UNA DEUDA POR ID
+
+    @GetMapping("/deudas/{id}")
+    public DeudaDTO obtenerDeuda(@PathVariable Long id) {
+        DeudaDTO deuda = deudaService.obtenerDeuda(id);
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Deuda no encontrada"
+            );
+        }
+
+        return deuda;
+    }
+
+    // CREAR UNA DEUDA
+
+    @PostMapping("/deudas")
+    public DeudaDTO crearDeuda(
+            @Valid @RequestBody CrearDeudaDTO datos) {
+        return deudaService.crearDeuda(datos);
+    }
+
+    // ACTUALIZAR UNA DEUDA
+
+    @PutMapping("/deudas/{id}")
+    public DeudaDTO actualizarDeuda(
+            @PathVariable Long id,
+            @Valid @RequestBody CrearDeudaDTO deudaModificada) {
+
+        DeudaDTO deuda = deudaService.actualizarDeuda(id, deudaModificada);
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Deuda no encontrada"
+            );
+        }
+
+        return deuda;
+    }
+
+    // ELIMINAR UNA DEUDA
+
+    @DeleteMapping("/deudas/{id}")
+    public DeudaDTO eliminarDeuda(@PathVariable Long id) {
+        DeudaDTO deuda = deudaService.eliminarDeuda(id);
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Deuda no encontrada"
+            );
+        }
+
+        return deuda;
+    }
+
+    // CALCULAR TOTAL QUE DEBO
+
+    @GetMapping("/deudas/total-que-debo")
+    public double calcularTotalQueDebo(@RequestParam Long personaId) {
+        return deudaService.calcularTotalQueDebo(personaId);
+    }
+
+    // CALCULAR TOTAL QUE ME DEBEN
+
+    @GetMapping("/deudas/total-que-me-deben")
+    public double calcularTotalQueMeDeben(@RequestParam Long personaId) {
+        return deudaService.calcularTotalQueMeDeben(personaId);
+    }
+
+    // CALCULAR SALDO NETO
+
+    @GetMapping("/deudas/saldo-neto")
+    public double calcularSaldoNeto(@RequestParam Long personaId) {
+        return deudaService.calcularSaldoNeto(personaId);
+    }
+}
+
+
+----------------------------------------
+ARCHIVO: controller/PagoController.java
+----------------------------------------
+package com.debio.controller;
+
+import java.util.List;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+
+import com.debio.service.PagoService;
+import com.debio.dto.PagoDTO;
+
+@RestController
+@RequestMapping("/deudas/{deudaId}/pagos")
+public class PagoController {
+
+    private final PagoService pagoService;
+
+    // INYECCIÓN DE DEPENDENCIAS
+    public PagoController(PagoService pagoService) {
+        this.pagoService = pagoService;
+    }
+
+    // REGISTRAR UN PAGO
+    @PostMapping
+    public PagoDTO registrarPago(@PathVariable Long deudaId, @RequestParam double importe) {
+        return pagoService.registrarPago(importe, deudaId);
+    }
+
+    // CONSULTAR LOS PAGOS DE UNA DEUDA
+    @GetMapping
+    public List<PagoDTO> listarPagos(@PathVariable Long deudaId) {
+        return pagoService.buscarPagosPorDeuda(deudaId);
+    }
+
+    // ACTUALIZAR UN PAGO
+    @PutMapping("/{pagoId}")
+    public PagoDTO actualizarPago(@PathVariable Long deudaId,
+                                @PathVariable Long pagoId,
+                                @RequestParam double importe) {
+        return pagoService.actualizarPago(deudaId, pagoId, importe);
+    }
+
+    // ELIMINAR UN PAGO
+    @DeleteMapping("/{pagoId}")
+    public PagoDTO eliminarPago(@PathVariable Long deudaId, @PathVariable Long pagoId) {
+        return pagoService.eliminarPago(deudaId, pagoId);
+    }
+
+}
+
+
+----------------------------------------
+ARCHIVO: controller/PersonaController.java
+----------------------------------------
+package com.debio.controller;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+
+import jakarta.validation.Valid;
+
+import com.debio.dto.CrearPersonaDTO;
+import com.debio.dto.PersonaDTO;
+import com.debio.service.PersonaService;
+
+
+@RestController
+@RequestMapping("/personas")
+public class PersonaController {
+
+    private final PersonaService personaService;
+
+    public PersonaController(PersonaService personaService) {
+        this.personaService = personaService;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public PersonaDTO crearPersona(@Valid @RequestBody CrearPersonaDTO personaDTO) {
+        return personaService.crearPersona(personaDTO);
+    }
+
+    @GetMapping
+    public List<PersonaDTO> listarPersonas() {
+        return personaService.listarPersonas();
+    }
+
+    @GetMapping("/{id}")
+    public PersonaDTO obtenerPersona(@PathVariable Long id) {
+        PersonaDTO persona = personaService.obtenerPersona(id);
+
+        if (persona == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Persona no encontrada"
+            );
+        }
+
+        return persona;
+    }
+
+    @PutMapping("/{id}")
+    public PersonaDTO actualizarPersona(
+            @PathVariable Long id,
+            @Valid @RequestBody CrearPersonaDTO personaDTO) {
+        PersonaDTO personaActualizada = personaService.actualizarPersona(id, personaDTO);
+
+        if (personaActualizada == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Persona no encontrada"
+            );
+        }
+
+        return personaActualizada;
+    }
+
+    @DeleteMapping("/{id}")
+    public PersonaDTO eliminarPersona(@PathVariable Long id) {
+        PersonaDTO personaEliminada = personaService.eliminarPersona(id);
+
+        if (personaEliminada == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Persona no encontrada"
+            );
+        }
+
+        return personaEliminada;
+    }
+}
+
+
+----------------------------------------
+ARCHIVO: DebioApplication.java
+----------------------------------------
+package com.debio;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class DebioApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(DebioApplication.class, args);
+    }
+}
+
+----------------------------------------
+ARCHIVO: dto/CrearDeudaDTO.java
+----------------------------------------
+package com.debio.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+
+public class CrearDeudaDTO {
+
+    @NotNull
+    @Positive
+    private Long personaDeudoraId;
+    @NotNull
+    @Positive
+    private Long personaAcreedoraId;
+    @NotBlank
+    private String concepto;    
+    @Positive
+    private double importe;
+
+    public Long getPersonaDeudoraId() {
+        return personaDeudoraId;
+    }
+
+    public void setPersonaDeudoraId(Long personaDeudoraId) {
+        this.personaDeudoraId = personaDeudoraId;
+    }
+
+    public Long getPersonaAcreedoraId() {
+        return personaAcreedoraId;
+    }
+
+    public void setPersonaAcreedoraId(Long personaAcreedoraId) {
+        this.personaAcreedoraId = personaAcreedoraId;
+    }
+
+    public String getConcepto() {
+        return concepto;
+    }
+
+    public void setConcepto(String concepto) {
+        this.concepto = concepto;
+    }
+
+    public double getImporte() {
+        return importe;
+    }
+
+    public void setImporte(double importe) {
+        this.importe = importe;
+    }
+}
+
+
+----------------------------------------
+ARCHIVO: dto/CrearPersonaDTO.java
+----------------------------------------
+package com.debio.dto;
+
+import jakarta.validation.constraints.NotBlank;
+
+public class CrearPersonaDTO {
+
+    @NotBlank
+    private String nombre;
+
+    public String getNombre() {
+        return nombre;
+    }
+
+    public void setNombre(String nombre) {
+        this.nombre = nombre;
+    }
+}
+
+
+----------------------------------------
+ARCHIVO: dto/DeudaDTO.java
+----------------------------------------
+package com.debio.dto;
+
+public class DeudaDTO {
+
+    private Long id;
+    private Long personaDeudoraId;
+    private Long personaAcreedoraId;
+    private String personaDeudora;
+    private String personaAcreedora;
+    private String concepto;
+    private double importe;
+    private boolean pagada;
+    private double totalPagado;
+    private double importePendiente;
+
+    public DeudaDTO(Long id, Long personaDeudoraId,
+                    Long personaAcreedoraId, String personaDeudora,
+                    String personaAcreedora, String concepto,
+                    double importe, boolean pagada,
+                    double totalPagado, double importePendiente) {
+
+        this.id = id;
+        this.personaDeudoraId = personaDeudoraId;
+        this.personaAcreedoraId = personaAcreedoraId;
+        this.personaDeudora = personaDeudora;
+        this.personaAcreedora = personaAcreedora;
+        this.concepto = concepto;
+        this.importe = importe;
+        this.pagada = pagada;
+        this.totalPagado = totalPagado;
+        this.importePendiente = importePendiente;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getPersonaDeudoraId() {
+        return personaDeudoraId;
+    }
+
+    public Long getPersonaAcreedoraId() {
+        return personaAcreedoraId;
+    }
+
+    public String getPersonaDeudora() {
+        return personaDeudora;
+    }
+
+    public String getPersonaAcreedora() {
+        return personaAcreedora;
+    }
+
+    public String getConcepto() {
+        return concepto;
+    }
+
+    public double getImporte() {
+        return importe;
+    }
+
+    public boolean isPagada() {
+        return pagada;
+    }
+
+    public double getTotalPagado() {
+        return totalPagado;
+    }
+
+    public double getImportePendiente() {
+        return importePendiente;
+    }
+}
+
+
+----------------------------------------
+ARCHIVO: dto/PagoDTO.java
+----------------------------------------
+package com.debio.dto;
+
+import java.time.LocalDate;
+
+public class PagoDTO {
+
+    private Long id;
+    private double importe;
+    private LocalDate fecha;
+    private Long deudaId;
+
+    public PagoDTO(Long id, double importe, LocalDate fecha, Long deudaId) {
+        this.id = id;
+        this.importe = importe;
+        this.fecha = fecha;
+        this.deudaId = deudaId;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public double getImporte() {
+        return importe;
+    }
+
+    public LocalDate getFecha() {
+        return fecha;
+    }
+
+    public Long getDeudaId() {
+        return deudaId;
+    }
+}
+
+----------------------------------------
+ARCHIVO: dto/PersonaDTO.java
+----------------------------------------
+package com.debio.dto;
+
+public class PersonaDTO {
+
+    private Long id;
+    private String nombre;
+
+    public PersonaDTO(Long id, String nombre) {
+        this.id = id;
+        this.nombre = nombre;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getNombre() {
+        return nombre;
+    }
+}
+
+
+----------------------------------------
+ARCHIVO: generar_estructura.sh
+----------------------------------------
+#!/usr/bin/env bash
+
+# Genera un informe con la estructura de carpetas y el contenido de los archivos.
+# El informe se guarda en la misma carpeta donde está este script.
+
+set -u
+
+DIRECTORIO_SCRIPT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+INFORME="$DIRECTORIO_SCRIPT/estructura_y_contenido.txt"
+
+{
+    echo "ESTRUCTURA DE CARPETAS Y CONTENIDO DE ARCHIVOS"
+    echo "Carpeta analizada: $DIRECTORIO_SCRIPT"
+    echo "Fecha: $(date)"
+    echo
+    echo "========================================"
+    echo "1. ESTRUCTURA DE CARPETAS"
+    echo "========================================"
+
+    # Muestra carpetas y archivos, incluidos los ocultos.
+    # No sigue enlaces simbólicos y excluye el propio informe.
+    find "$DIRECTORIO_SCRIPT" \
+        -path "$INFORME" -prune -o \
+        -printf '%y %P\n' |
+    sort |
+    while IFS= read -r entrada; do
+        tipo="${entrada%% *}"
+        ruta="${entrada#* }"
+
+        if [[ "$tipo" == "d" ]]; then
+            printf '[CARPETA] %s/\n' "$ruta"
+        elif [[ "$tipo" == "f" ]]; then
+            printf '[ARCHIVO] %s\n' "$ruta"
+        elif [[ "$tipo" == "l" ]]; then
+            printf '[ENLACE]  %s\n' "$ruta"
+        fi
+    done
+
+    echo
+    echo "========================================"
+    echo "2. CONTENIDO DE LOS ARCHIVOS"
+    echo "========================================"
+
+    while IFS= read -r -d '' archivo; do
+        echo
+        echo "----------------------------------------"
+        echo "ARCHIVO: ${archivo#"$DIRECTORIO_SCRIPT"/}"
+        echo "----------------------------------------"
+
+        if [[ ! -s "$archivo" ]]; then
+            echo "[Archivo vacío]"
+        elif [[ "$(file -b --mime-encoding "$archivo" 2>/dev/null)" == "binary" ]]; then
+            echo "[No se muestra: parece ser un archivo binario]"
+        else
+            cat -- "$archivo"
+            echo
+        fi
+    done < <(
+        find "$DIRECTORIO_SCRIPT" -type f ! -path "$INFORME" -print0 |
+        sort -z
+    )
+
+    echo
+    echo "========================================"
+    echo "FIN DEL INFORME"
+    echo "========================================"
+} > "$INFORME"
+
+echo "Informe generado correctamente:"
+echo "$INFORME"
+
+
+----------------------------------------
+ARCHIVO: model/Deuda.java
+----------------------------------------
+package com.debio.model;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+
+public class Deuda {
+
+    private Long id;
+    private Long personaDeudoraId;
+    private Long personaAcreedoraId;
+    @NotBlank
+    private String concepto;
+    @Positive
+    private double importe;
+    private boolean pagada;
+
+    public Deuda(Long personaDeudoraId,
+                 Long personaAcreedoraId,
+                 String concepto,
+                 double importe) {
+        this.personaDeudoraId = personaDeudoraId;
+        this.personaAcreedoraId = personaAcreedoraId;
+        this.concepto = concepto;
+        this.importe = importe;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Long getPersonaDeudoraId() {
+        return personaDeudoraId;
+    }
+
+    public void setPersonaDeudoraId(Long personaDeudoraId) {
+        this.personaDeudoraId = personaDeudoraId;
+    }
+
+    public Long getPersonaAcreedoraId() {
+        return personaAcreedoraId;
+    }
+
+    public void setPersonaAcreedoraId(Long personaAcreedoraId) {
+        this.personaAcreedoraId = personaAcreedoraId;
+    }
+
+    public String getConcepto() {
+        return concepto;
+    }
+
+    public void setConcepto(String concepto) {
+        this.concepto = concepto;
+    }
+
+    public double getImporte() {
+        return importe;
+    }
+
+    public void setImporte(double importe) {
+        this.importe = importe;
+    }
+
+    public boolean isPagada() {
+        return pagada;
+    }
+
+    public void setPagada(boolean pagada) {
+        this.pagada = pagada;
+    }
+}
+
+
+----------------------------------------
+ARCHIVO: model/Pago.java
+----------------------------------------
+package com.debio.model;
+
+import java.time.LocalDate;
+
+import jakarta.validation.constraints.Positive;
+
+public class Pago {
+
+    private Long id;
+
+    @Positive
+    private double importe;
+
+    private LocalDate fecha;
+
+    private Long deudaId;
+
+    public Pago(double importe, Long deudaId) {
+        this.importe = importe;
+        this.deudaId = deudaId;
+        this.fecha = LocalDate.now();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public double getImporte() {
+        return importe;
+    }
+
+    public void setImporte(double importe) {
+        this.importe = importe;
+    }
+
+    public LocalDate getFecha() {
+        return fecha;
+    }
+
+    public void setFecha(LocalDate fecha) {
+        this.fecha = fecha;
+    }
+
+    public Long getDeudaId() {
+        return deudaId;
+    }
+
+    public void setDeudaId(Long deudaId) {
+        this.deudaId = deudaId;
+    }
+}
+
+
+----------------------------------------
+ARCHIVO: model/Persona.java
+----------------------------------------
+package com.debio.model;
+
+public class Persona {
+
+    private Long id;
+    private String nombre;
+
+    public Persona(String nombre) {
+        this.nombre = nombre;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getNombre() {
+        return nombre;
+    }
+
+    public void setNombre(String nombre) {
+        this.nombre = nombre;
+    }
+}
+
+
+----------------------------------------
+ARCHIVO: repository/DeudaRepository.java
+----------------------------------------
+package com.debio.repository;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.stereotype.Repository;
+
+import com.debio.model.Deuda;
+
+@Repository
+public class DeudaRepository {
+
+    private List<Deuda> deudas = new ArrayList<>();
+    private Long siguienteId = 1L;
+
+    // GUARDAR UNA DEUDA
+
+    public Deuda guardar(Deuda deuda) {
+        deuda.setId(siguienteId);
+        siguienteId++;
+
+        deudas.add(deuda);
+
+        return deuda;
+    }
+
+    // BUSCAR UNA DEUDA POR ID
+
+    public Deuda buscarPorId(Long id) {
+        for (Deuda deuda : deudas) {
+            if (deuda.getId().equals(id)) {
+                return deuda;
+            }
+        }
+
+        return null;
+    }
+
+    // LISTAR TODAS LAS DEUDAS
+
+    public List<Deuda> buscarTodas() {
+        return deudas;
+    }
+
+    // ELIMINAR UNA DEUDA
+
+    public boolean eliminar(Long id) {
+        Deuda deuda = buscarPorId(id);
+
+        if (deuda != null) {
+            deudas.remove(deuda);
+            return true;
+        }
+
+        return false;
+    }
+
+    public boolean tieneDeudas(Long personaId) {
+        for (Deuda deuda : deudas) {
+            if (deuda.getPersonaDeudoraId().equals(personaId)
+                    || deuda.getPersonaAcreedoraId().equals(personaId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+
+----------------------------------------
+ARCHIVO: repository/PagoRepository.java
+----------------------------------------
+package com.debio.repository;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.stereotype.Repository;
+
+import com.debio.model.Pago;
+
+@Repository
+public class PagoRepository {
+
+    private List<Pago> pagos = new ArrayList<>();
+    private Long siguienteId = 1L;
+
+    // GUARDAR UN PAGO
+    public Pago guardar(Pago pago) {
+        pago.setId(siguienteId);
+        siguienteId++;
+        pagos.add(pago);
+        return pago;
+    }
+
+    // BUSCAR UN PAGO POR ID
+    public Pago buscarPorId(Long id) {
+        for (Pago pago : pagos) {
+            if (pago.getId().equals(id)) {
+                return pago;
+            }
+        }
+        return null;
+    }
+
+    // BUSCAR TODOS LOS PAGOS DE UNA DEUDA
+    public List<Pago> buscarPorDeudaId(Long deudaId) {
+        List<Pago> resultado = new ArrayList<>();
+
+        for (Pago pago : pagos) {
+            if (pago.getDeudaId().equals(deudaId)) {
+                resultado.add(pago);
+            }
+        }
+
+        return resultado;
+    }
+
+    // LISTAR TODOS LOS PAGOS
+    public List<Pago> buscarTodas() {
+        return pagos;
+    }
+
+    // ELIMINAR UN PAGO
+    public boolean eliminar(Long id) {
+        Pago pago = buscarPorId(id);
+
+        if (pago != null) {
+            pagos.remove(pago);
+            return true;
+        }
+
+        return false;
+    }
+
+    // ELIMINAR TODOS LOS PAGOS DE UNA DEUDA
+    public void eliminarPorDeudaId(Long deudaId) {
+        pagos.removeIf(pago -> pago.getDeudaId().equals(deudaId));
+    }
+
+}
+
+
+----------------------------------------
+ARCHIVO: repository/PersonaRepository.java
+----------------------------------------
+package com.debio.repository;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.stereotype.Repository;
+
+import com.debio.model.Persona;
+
+@Repository
+public class PersonaRepository {
+
+    private List<Persona> personas = new ArrayList<>();
+    private Long siguienteId = 1L;
+
+    public Persona guardar(Persona persona) {
+        persona.setId(siguienteId);
+        siguienteId++;
+        personas.add(persona);
+        return persona;
+    }
+
+    public Persona buscarPorId(Long id) {
+        for (Persona persona : personas) {
+            if (persona.getId().equals(id)) {
+                return persona;
+            }
+        }
+        return null;
+    }
+
+    public List<Persona> buscarTodas() {
+        return personas;
+    }
+
+    public boolean eliminar(Long id) {
+        Persona persona = buscarPorId(id);
+
+        if (persona != null) {
+            personas.remove(persona);
+            return true;
+        }
+
+        return false;
+    }
+
+    public Persona actualizar(Persona personaModificada) {
+        Persona persona = buscarPorId(personaModificada.getId());
+
+        if (persona != null) {
+            persona.setNombre(personaModificada.getNombre());
+            return persona;
+        }
+
+        return null;
+    }
+}
+
+
+----------------------------------------
+ARCHIVO: service/DeudaService.java
+----------------------------------------
+package com.debio.service;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.debio.dto.CrearDeudaDTO;
+import com.debio.dto.DeudaDTO;
+import com.debio.model.Deuda;
+import com.debio.repository.DeudaRepository;
+import com.debio.model.Pago;
+import com.debio.repository.PagoRepository;
+import com.debio.model.Persona;
+import com.debio.repository.PersonaRepository;
+
+@Service
+public class DeudaService {
+
+    private final DeudaRepository deudaRepository;
+    private final PagoRepository pagoRepository;
+    private final PersonaRepository personaRepository;
+
+    // INYECCIÓN DE DEPENDENCIAS
+
+    public DeudaService( DeudaRepository deudaRepository, PagoRepository pagoRepository, PersonaRepository personaRepository) {
+        this.deudaRepository = deudaRepository;
+        this.pagoRepository = pagoRepository;
+        this.personaRepository = personaRepository;
+    }
+
+    // LISTAR TODAS LAS DEUDAS
+
+    public List<DeudaDTO> listarDeudas() {
+        List<DeudaDTO> resultado = new ArrayList<>();
+
+        for (Deuda deuda : deudaRepository.buscarTodas()) {
+            resultado.add(convertirADTO(deuda));
+        }
+
+        return resultado;
+    }
+
+    // OBTENER UNA DEUDA POR ID
+
+    public DeudaDTO obtenerDeuda(Long id) {
+        Deuda deuda = deudaRepository.buscarPorId(id);
+
+        if (deuda != null) {
+            return convertirADTO(deuda);
+        }
+
+        return null;
+    }
+
+    // CREAR UNA DEUDA
+    public DeudaDTO crearDeuda(CrearDeudaDTO datos) {
+        // Buscar al deudor
+        Persona deudor = personaRepository.buscarPorId(
+            datos.getPersonaDeudoraId()
+        );
+        // Buscar al acreedor
+        Persona acreedor = personaRepository.buscarPorId(
+            datos.getPersonaAcreedoraId()
+        );
+        // Comprobar que ambas personas existen
+        if (deudor == null || acreedor == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Una de las personas indicadas no existe"
+            );
+        }
+        // Comprobar que no sean la misma persona
+        if (deudor.getId().equals(acreedor.getId())) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Una persona no puede deberse dinero a sí misma"
+            );
+        }
+        // Crear la deuda
+        Deuda deuda = new Deuda(
+            deudor.getId(),
+            acreedor.getId(),
+            datos.getConcepto(),
+            datos.getImporte()
+        );
+
+        deudaRepository.guardar(deuda);
+
+        return convertirADTO(deuda);
+    }
+
+    // ACTUALIZAR UNA DEUDA
+    public DeudaDTO actualizarDeuda(Long id, CrearDeudaDTO deudaModificada) {
+        Deuda deuda = deudaRepository.buscarPorId(id);
+
+        if (deuda != null) {
+            // Buscar al deudor y al acreedor
+            Persona deudor = personaRepository.buscarPorId(
+                deudaModificada.getPersonaDeudoraId()
+            );
+            Persona acreedor = personaRepository.buscarPorId(
+                deudaModificada.getPersonaAcreedoraId()
+            );
+            // Comprobar que ambas personas existen
+            if (deudor == null || acreedor == null) {
+                throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Una de las personas indicadas no existe"
+                );
+            }
+            // Comprobar que no sean la misma persona
+            if (deudor.getId().equals(acreedor.getId())) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Una persona no puede deberse dinero a sí misma"
+                );
+            }
+            // Comprobar que el importe no sea inferior a lo pagado
+            double totalPagado = calcularTotalPagado(id);
+            if (deudaModificada.getImporte() < totalPagado) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El nuevo importe no puede ser inferior al total ya pagado"
+                );
+            }
+
+            // Actualizar los datos
+            deuda.setPersonaDeudoraId(deudor.getId());
+            deuda.setPersonaAcreedoraId(acreedor.getId());
+            deuda.setConcepto(deudaModificada.getConcepto());
+            deuda.setImporte(deudaModificada.getImporte());
+
+            deuda.setPagada(totalPagado >= deuda.getImporte());
+
+            return convertirADTO(deuda);
+        }
+
+        return null;
+    }
+
+    // ELIMINAR UNA DEUDA
+
+    public DeudaDTO eliminarDeuda(Long id) {
+        Deuda deuda = deudaRepository.buscarPorId(id);
+
+        if (deuda != null) {
+            DeudaDTO deudaEliminada = convertirADTO(deuda);
+            pagoRepository.eliminarPorDeudaId(id);
+            deudaRepository.eliminar(id);
+            return deudaEliminada;
+        }
+
+        return null;
+    }
+
+    // CALCULAR TOTAL QUE DEBO
+
+    public double calcularTotalQueDebo(Long personaId) {
+        validarPersonaExiste(personaId);
+        double total = 0;
+
+        for (Deuda deuda : deudaRepository.buscarTodas()) {
+            if (deuda.getPersonaDeudoraId().equals(personaId)
+                    && !deuda.isPagada()) {
+                total += calcularImportePendiente(deuda);
+            }
+        }
+
+        return total;
+    }
+
+    // CALCULAR TOTAL QUE ME DEBEN
+
+    public double calcularTotalQueMeDeben(Long personaId) {
+        validarPersonaExiste(personaId);
+        double total = 0;
+
+        for (Deuda deuda : deudaRepository.buscarTodas()) {
+            if (deuda.getPersonaAcreedoraId().equals(personaId)
+                    && !deuda.isPagada()) {
+                total += calcularImportePendiente(deuda);
+            }
+        }
+
+        return total;
+    }
+
+    // CALCULAR SALDO NETO
+
+    public double calcularSaldoNeto(Long personaId) {
+        validarPersonaExiste(personaId);
+
+        double totalQueDebo = calcularTotalQueDebo(personaId);
+        double totalQueMeDeben = calcularTotalQueMeDeben(personaId);
+
+        return totalQueMeDeben - totalQueDebo;
+    }
+
+    public double calcularTotalPagado(Long deudaId) {
+        double total = 0;
+
+        List<Pago> pagos = pagoRepository.buscarPorDeudaId(deudaId);
+
+        for (Pago pago : pagos) {
+            total += pago.getImporte();
+        }
+
+        return total;
+    }
+
+    private double calcularImportePendiente(Deuda deuda) {
+        double pendiente = deuda.getImporte() - calcularTotalPagado(deuda.getId());
+        return Math.max(0, pendiente);
+    }
+
+    private void validarPersonaExiste(Long personaId) {
+        Persona persona = personaRepository.buscarPorId(personaId);
+
+        if (persona == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Persona no encontrada"
+            );
+        }
+    }
+
+    // CONVERTIR DEUDA A DTO
+    private DeudaDTO convertirADTO(Deuda deuda) {
+        
+        Persona deudor = personaRepository.buscarPorId(deuda.getPersonaDeudoraId());
+        Persona acreedor = personaRepository.buscarPorId(deuda.getPersonaAcreedoraId());
+        if (deudor == null || acreedor == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "No se ha encontrado una persona asociada a la deuda"
+            );
+        }
+
+        double totalPagado = calcularTotalPagado(deuda.getId());
+        double importePendiente = calcularImportePendiente(deuda);
+
+        return new DeudaDTO(
+            deuda.getId(),
+            deuda.getPersonaDeudoraId(),
+            deuda.getPersonaAcreedoraId(),
+            deudor.getNombre(),
+            acreedor.getNombre(),
+            deuda.getConcepto(),
+            deuda.getImporte(),
+            deuda.isPagada(),
+            totalPagado,
+            importePendiente
+        );
+    }
+
+}
+
+
+----------------------------------------
+ARCHIVO: service/PagoService.java
+----------------------------------------
+package com.debio.service;
+
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+
+import com.debio.model.Pago;
+import com.debio.model.Deuda;
+import com.debio.repository.PagoRepository;
+import com.debio.repository.DeudaRepository;
+import com.debio.dto.PagoDTO;
+import java.util.ArrayList;
+
+@Service
+public class PagoService {
+
+    private final PagoRepository pagoRepository;
+    private final DeudaRepository deudaRepository;
+
+    // INYECCIÓN DE DEPENDENCIAS
+    public PagoService(PagoRepository pagoRepository,
+                       DeudaRepository deudaRepository) {
+        this.pagoRepository = pagoRepository;
+        this.deudaRepository = deudaRepository;
+    }
+
+    // REGISTRAR UN PAGO
+    public PagoDTO registrarPago(double importe, Long deudaId) {
+
+        Deuda deuda = deudaRepository.buscarPorId(deudaId);
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Deuda no encontrada");
+        }
+
+        if (importe <= 0) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "El importe debe ser positivo");
+        }
+
+        if (deuda.isPagada()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "Esta deuda ya está pagada");
+        }
+
+        double totalPagado = calcularTotalPagado(deudaId);
+        double pendiente = deuda.getImporte() - totalPagado;
+
+        if (importe > pendiente) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El pago supera el importe pendiente");
+        }
+
+        Pago pago = new Pago(importe, deudaId);
+        pagoRepository.guardar(pago);
+
+        // Comprobar si la deuda se ha pagado completamente
+        if (importe == pendiente) {
+            deuda.setPagada(true);
+        }
+
+        return convertirADTO(pago);
+    }
+
+    // CONSULTAR LOS PAGOS DE UNA DEUDA
+    public List<PagoDTO> buscarPagosPorDeuda(Long deudaId) {
+        Deuda deuda = deudaRepository.buscarPorId(deudaId);
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Deuda no encontrada");
+        }
+
+        List<Pago> pagos = pagoRepository.buscarPorDeudaId(deudaId);
+        List<PagoDTO> resultado = new ArrayList<>();
+        for (Pago pago : pagos) {
+            resultado.add(convertirADTO(pago));
+        }
+        return resultado;
+    }
+
+    // CALCULAR EL TOTAL PAGADO
+    public double calcularTotalPagado(Long deudaId) {
+        double total = 0;
+
+        List<Pago> pagos = pagoRepository.buscarPorDeudaId(deudaId);
+
+        for (Pago pago : pagos) {
+            total += pago.getImporte();
+        }
+
+        return total;
+    }
+
+    // ACTUALIZAR UN PAGO
+    public PagoDTO actualizarPago(Long deudaId, Long pagoId, double nuevoImporte) {
+
+        Pago pago = pagoRepository.buscarPorId(pagoId);
+
+        if (pago == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Pago no encontrado");
+        }
+
+        if (!pago.getDeudaId().equals(deudaId)) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El pago no pertenece a esta deuda");
+        }
+
+        if (nuevoImporte <= 0) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "El importe debe ser positivo");
+        }
+
+        double totalPagado = calcularTotalPagado(pago.getDeudaId());
+
+        double pendienteSinEstePago = totalPagado - pago.getImporte();
+
+        Deuda deuda = deudaRepository.buscarPorId(pago.getDeudaId());
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Deuda no encontrada");
+        }
+
+        double importeDisponible =
+            deuda.getImporte() - pendienteSinEstePago;
+
+        if (nuevoImporte > importeDisponible) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El nuevo importe supera lo que queda pendiente");
+        }
+
+        pago.setImporte(nuevoImporte);
+
+        actualizarEstadoDeuda(pago.getDeudaId());
+
+        return convertirADTO(pago);
+    }
+
+    // ELIMINAR UN PAGO
+    public PagoDTO eliminarPago(Long deudaId, Long pagoId) {
+        Pago pago = pagoRepository.buscarPorId(pagoId);
+
+        if (pago == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Pago no encontrado");
+        }
+
+        if (!pago.getDeudaId().equals(deudaId)) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "El pago no pertenece a esta deuda");
+        }
+
+        pagoRepository.eliminar(pagoId);
+        actualizarEstadoDeuda(deudaId);
+        return convertirADTO(pago);
+    }
+
+    public PagoDTO convertirADTO(Pago pago) {
+        return new PagoDTO(
+            pago.getId(),
+            pago.getImporte(),
+            pago.getFecha(),
+            pago.getDeudaId()
+        );
+    }
+
+    // ACTUALIZAR EL ESTADO DE LA DEUDA
+    private void actualizarEstadoDeuda(Long deudaId) {
+
+        Deuda deuda = deudaRepository.buscarPorId(deudaId);
+
+        if (deuda == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Deuda no encontrada");
+        }
+
+        double totalPagado = calcularTotalPagado(deudaId);
+
+        deuda.setPagada(totalPagado >= deuda.getImporte());
+    }
+    
+}
+
+
+----------------------------------------
+ARCHIVO: service/PersonaService.java
+----------------------------------------
+package com.debio.service;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.debio.dto.PersonaDTO;
+import com.debio.model.Persona;
+import com.debio.repository.PersonaRepository;
+import com.debio.dto.CrearPersonaDTO;
+import com.debio.repository.DeudaRepository;
+
+@Service
+public class PersonaService {
+
+    private final PersonaRepository personaRepository;
+    private final DeudaRepository deudaRepository;
+
+    public PersonaService(PersonaRepository personaRepository, DeudaRepository deudaRepository) {
+        this.personaRepository = personaRepository;
+        this.deudaRepository = deudaRepository;
+    }
+
+    public PersonaDTO crearPersona(CrearPersonaDTO personaDTO) {
+        Persona persona = new Persona(personaDTO.getNombre());
+
+        Persona personaGuardada = personaRepository.guardar(persona);
+
+        return convertirADTO(personaGuardada);
+    }
+
+    public List<PersonaDTO> listarPersonas() {
+        List<Persona> personas = personaRepository.buscarTodas();
+        List<PersonaDTO> resultado = new ArrayList<>();
+
+        for (Persona persona : personas) {
+            resultado.add(convertirADTO(persona));
+        }
+
+        return resultado;
+    }
+
+    public PersonaDTO obtenerPersona(Long id) {
+        Persona persona = personaRepository.buscarPorId(id);
+
+        if (persona != null) {
+            return convertirADTO(persona);
+        }
+
+        return null;
+    }
+
+    public PersonaDTO actualizarPersona(Long id, CrearPersonaDTO personaDTO) {
+        Persona persona = personaRepository.buscarPorId(id);
+
+        if (persona != null) {
+            persona.setNombre(personaDTO.getNombre());
+
+            return convertirADTO(persona);
+        }
+
+        return null;
+    }
+
+    public PersonaDTO eliminarPersona(Long id) {
+        Persona persona = personaRepository.buscarPorId(id);
+
+        if (persona == null) {
+            return null;
+        }
+        if (deudaRepository.tieneDeudas(id)) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "No se puede eliminar una persona que tiene deudas asociadas"
+            );
+        }
+
+        PersonaDTO personaEliminada = convertirADTO(persona);
+        personaRepository.eliminar(id);
+
+        return personaEliminada;
+    }
+
+    private PersonaDTO convertirADTO(Persona persona) {
+        return new PersonaDTO(persona.getId(), persona.getNombre());
+    }
+}
+
+
+========================================
+FIN DEL INFORME
+========================================

@@ -1,33 +1,36 @@
 package com.debio.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 public class CrearDeudaDTO {
 
-    @NotBlank
-    private String personaDeudora;
-    @NotBlank
-    private String personaAcreedora;
+    @NotNull
+    @Positive
+    private Long personaDeudoraId;
+    @NotNull
+    @Positive
+    private Long personaAcreedoraId;
     @NotBlank
     private String concepto;    
     @Positive
     private double importe;
 
-    public String getPersonaDeudora() {
-        return personaDeudora;
+    public Long getPersonaDeudoraId() {
+        return personaDeudoraId;
     }
 
-    public void setPersonaDeudora(String personaDeudora) {
-        this.personaDeudora = personaDeudora;
+    public void setPersonaDeudoraId(Long personaDeudoraId) {
+        this.personaDeudoraId = personaDeudoraId;
     }
 
-    public String getPersonaAcreedora() {
-        return personaAcreedora;
+    public Long getPersonaAcreedoraId() {
+        return personaAcreedoraId;
     }
 
-    public void setPersonaAcreedora(String personaAcreedora) {
-        this.personaAcreedora = personaAcreedora;
+    public void setPersonaAcreedoraId(Long personaAcreedoraId) {
+        this.personaAcreedoraId = personaAcreedoraId;
     }
 
     public String getConcepto() {
