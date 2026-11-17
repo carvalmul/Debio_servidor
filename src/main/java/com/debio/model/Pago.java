@@ -2,10 +2,17 @@ package com.debio.model;
 
 import java.time.LocalDate;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
 import jakarta.validation.constraints.Positive;
 
+@Entity
 public class Pago {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Positive
@@ -14,6 +21,9 @@ public class Pago {
     private LocalDate fecha;
 
     private Long deudaId;
+
+    public Pago() {
+    }
 
     public Pago(double importe, Long deudaId) {
         this.importe = importe;
