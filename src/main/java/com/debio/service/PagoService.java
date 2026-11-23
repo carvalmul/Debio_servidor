@@ -1,8 +1,11 @@
+
 package com.debio.service;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
@@ -11,7 +14,6 @@ import com.debio.model.Deuda;
 import com.debio.repository.PagoRepository;
 import com.debio.repository.DeudaRepository;
 import com.debio.dto.PagoDTO;
-import java.util.ArrayList;
 
 @Service
 public class PagoService {
@@ -27,9 +29,10 @@ public class PagoService {
     }
 
     // REGISTRAR UN PAGO
+    @Transactional
     public PagoDTO registrarPago(double importe, Long deudaId) {
 
-        Deuda deuda = deudaRepository.buscarPorId(deudaId);
+        Deuda deuda = deudaRepository.findById(deudaId).orElse(null);
 
         if (deuda == null) {
             throw new ResponseStatusException(
@@ -56,30 +59,30 @@ public class PagoService {
         }
 
         Pago pago = new Pago(importe, deudaId);
-        pagoRepository.guardar(pago);
 
-        // Comprobar si la deuda se ha pagado completamente
-        if (importe == pendiente) {
-            deuda.setPagada(true);
-        }
+        Pago pagoGuardado = pagoRepository.save(pago);
 
-        return convertirADTO(pago);
+        actualizarEstadoDeuda(deudaId);
+
+        return convertirADTO(pagoGuardado);
     }
 
     // CONSULTAR LOS PAGOS DE UNA DEUDA
     public List<PagoDTO> buscarPagosPorDeuda(Long deudaId) {
-        Deuda deuda = deudaRepository.buscarPorId(deudaId);
+        Deuda deuda = deudaRepository.findById(deudaId).orElse(null);
 
         if (deuda == null) {
             throw new ResponseStatusException(
                 HttpStatus.NOT_FOUND, "Deuda no encontrada");
         }
 
-        List<Pago> pagos = pagoRepository.buscarPorDeudaId(deudaId);
+        List<Pago> pagos = pagoRepository.findByDeudaId(deudaId);
         List<PagoDTO> resultado = new ArrayList<>();
+
         for (Pago pago : pagos) {
             resultado.add(convertirADTO(pago));
         }
+
         return resultado;
     }
 
@@ -87,7 +90,7 @@ public class PagoService {
     public double calcularTotalPagado(Long deudaId) {
         double total = 0;
 
-        List<Pago> pagos = pagoRepository.buscarPorDeudaId(deudaId);
+        List<Pago> pagos = pagoRepository.findByDeudaId(deudaId);
 
         for (Pago pago : pagos) {
             total += pago.getImporte();
@@ -97,9 +100,10 @@ public class PagoService {
     }
 
     // ACTUALIZAR UN PAGO
+    @Transactional
     public PagoDTO actualizarPago(Long deudaId, Long pagoId, double nuevoImporte) {
 
-        Pago pago = pagoRepository.buscarPorId(pagoId);
+        Pago pago = pagoRepository.findById(pagoId).orElse(null);
 
         if (pago == null) {
             throw new ResponseStatusException(
@@ -121,7 +125,9 @@ public class PagoService {
 
         double pendienteSinEstePago = totalPagado - pago.getImporte();
 
-        Deuda deuda = deudaRepository.buscarPorId(pago.getDeudaId());
+        Deuda deuda = deudaRepository.findById(
+            pago.getDeudaId()
+        ).orElse(null);
 
         if (deuda == null) {
             throw new ResponseStatusException(
@@ -139,14 +145,17 @@ public class PagoService {
 
         pago.setImporte(nuevoImporte);
 
-        actualizarEstadoDeuda(pago.getDeudaId());
+        Pago pagoActualizado = pagoRepository.save(pago);
 
-        return convertirADTO(pago);
+        actualizarEstadoDeuda(pagoActualizado.getDeudaId());
+
+        return convertirADTO(pagoActualizado);
     }
 
     // ELIMINAR UN PAGO
+    @Transactional
     public PagoDTO eliminarPago(Long deudaId, Long pagoId) {
-        Pago pago = pagoRepository.buscarPorId(pagoId);
+        Pago pago = pagoRepository.findById(pagoId).orElse(null);
 
         if (pago == null) {
             throw new ResponseStatusException(
@@ -158,9 +167,13 @@ public class PagoService {
                 HttpStatus.BAD_REQUEST, "El pago no pertenece a esta deuda");
         }
 
-        pagoRepository.eliminar(pagoId);
+        PagoDTO pagoEliminado = convertirADTO(pago);
+
+        pagoRepository.deleteById(pagoId);
+
         actualizarEstadoDeuda(deudaId);
-        return convertirADTO(pago);
+
+        return pagoEliminado;
     }
 
     public PagoDTO convertirADTO(Pago pago) {
@@ -175,7 +188,7 @@ public class PagoService {
     // ACTUALIZAR EL ESTADO DE LA DEUDA
     private void actualizarEstadoDeuda(Long deudaId) {
 
-        Deuda deuda = deudaRepository.buscarPorId(deudaId);
+        Deuda deuda = deudaRepository.findById(deudaId).orElse(null);
 
         if (deuda == null) {
             throw new ResponseStatusException(
@@ -185,6 +198,7 @@ public class PagoService {
         double totalPagado = calcularTotalPagado(deudaId);
 
         deuda.setPagada(totalPagado >= deuda.getImporte());
+
+        deudaRepository.save(deuda);
     }
-    
 }
