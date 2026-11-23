@@ -1,3 +1,4 @@
+
 package com.debio.service;
 
 import java.util.ArrayList;
@@ -27,13 +28,13 @@ public class PersonaService {
     public PersonaDTO crearPersona(CrearPersonaDTO personaDTO) {
         Persona persona = new Persona(personaDTO.getNombre());
 
-        Persona personaGuardada = personaRepository.guardar(persona);
+        Persona personaGuardada = personaRepository.save(persona);
 
         return convertirADTO(personaGuardada);
     }
 
     public List<PersonaDTO> listarPersonas() {
-        List<Persona> personas = personaRepository.buscarTodas();
+        List<Persona> personas = personaRepository.findAll();
         List<PersonaDTO> resultado = new ArrayList<>();
 
         for (Persona persona : personas) {
@@ -44,7 +45,7 @@ public class PersonaService {
     }
 
     public PersonaDTO obtenerPersona(Long id) {
-        Persona persona = personaRepository.buscarPorId(id);
+        Persona persona = personaRepository.findById(id).orElse(null);
 
         if (persona != null) {
             return convertirADTO(persona);
@@ -54,24 +55,27 @@ public class PersonaService {
     }
 
     public PersonaDTO actualizarPersona(Long id, CrearPersonaDTO personaDTO) {
-        Persona persona = personaRepository.buscarPorId(id);
+        Persona persona = personaRepository.findById(id).orElse(null);
 
         if (persona != null) {
             persona.setNombre(personaDTO.getNombre());
 
-            return convertirADTO(persona);
+            Persona personaActualizada = personaRepository.save(persona);
+
+            return convertirADTO(personaActualizada);
         }
 
         return null;
     }
 
     public PersonaDTO eliminarPersona(Long id) {
-        Persona persona = personaRepository.buscarPorId(id);
+        Persona persona = personaRepository.findById(id).orElse(null);
 
         if (persona == null) {
             return null;
         }
-        if (deudaRepository.tieneDeudas(id)) {
+
+        if (deudaRepository.existsByPersonaDeudoraIdOrPersonaAcreedoraId(id, id)) {
             throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "No se puede eliminar una persona que tiene deudas asociadas"
@@ -79,7 +83,7 @@ public class PersonaService {
         }
 
         PersonaDTO personaEliminada = convertirADTO(persona);
-        personaRepository.eliminar(id);
+        personaRepository.deleteById(id);
 
         return personaEliminada;
     }
