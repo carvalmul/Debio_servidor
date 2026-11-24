@@ -1,10 +1,16 @@
+
 package com.debio.model;
 
+import java.math.BigDecimal;
+
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 @Entity
@@ -15,10 +21,16 @@ public class Deuda {
     private Long id;
     private Long personaDeudoraId;
     private Long personaAcreedoraId;
+
     @NotBlank
     private String concepto;
+
+    @NotNull
     @Positive
-    private double importe;
+    @Digits(integer = 17, fraction = 2)
+    @Column(precision = 19, scale = 2, nullable = false)
+    private BigDecimal importe;
+
     private boolean pagada;
 
     public Deuda() {
@@ -27,7 +39,7 @@ public class Deuda {
     public Deuda(Long personaDeudoraId,
                  Long personaAcreedoraId,
                  String concepto,
-                 double importe) {
+                 BigDecimal importe) {
         this.personaDeudoraId = personaDeudoraId;
         this.personaAcreedoraId = personaAcreedoraId;
         this.concepto = concepto;
@@ -66,11 +78,11 @@ public class Deuda {
         this.concepto = concepto;
     }
 
-    public double getImporte() {
+    public BigDecimal getImporte() {
         return importe;
     }
 
-    public void setImporte(double importe) {
+    public void setImporte(BigDecimal importe) {
         this.importe = importe;
     }
 

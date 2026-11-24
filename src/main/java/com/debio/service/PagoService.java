@@ -1,6 +1,7 @@
 
 package com.debio.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,7 +31,7 @@ public class PagoService {
 
     // REGISTRAR UN PAGO
     @Transactional
-    public PagoDTO registrarPago(double importe, Long deudaId) {
+    public PagoDTO registrarPago(BigDecimal importe, Long deudaId) {
 
         Deuda deuda = deudaRepository.findById(deudaId).orElse(null);
 
@@ -39,20 +40,18 @@ public class PagoService {
                 HttpStatus.NOT_FOUND, "Deuda no encontrada");
         }
 
-        if (importe <= 0) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, "El importe debe ser positivo");
-        }
+        validarImporte(importe);
 
         if (deuda.isPagada()) {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST, "Esta deuda ya está pagada");
         }
 
-        double totalPagado = calcularTotalPagado(deudaId);
-        double pendiente = deuda.getImporte() - totalPagado;
+        BigDecimal totalPagado = calcularTotalPagado(deudaId);
 
-        if (importe > pendiente) {
+        BigDecimal pendiente = deuda.getImporte().subtract(totalPagado);
+
+        if (importe.compareTo(pendiente) > 0) {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "El pago supera el importe pendiente");
@@ -87,13 +86,13 @@ public class PagoService {
     }
 
     // CALCULAR EL TOTAL PAGADO
-    public double calcularTotalPagado(Long deudaId) {
-        double total = 0;
+    public BigDecimal calcularTotalPagado(Long deudaId) {
+        BigDecimal total = BigDecimal.ZERO;
 
         List<Pago> pagos = pagoRepository.findByDeudaId(deudaId);
 
         for (Pago pago : pagos) {
-            total += pago.getImporte();
+            total = total.add(pago.getImporte());
         }
 
         return total;
@@ -101,7 +100,7 @@ public class PagoService {
 
     // ACTUALIZAR UN PAGO
     @Transactional
-    public PagoDTO actualizarPago(Long deudaId, Long pagoId, double nuevoImporte) {
+    public PagoDTO actualizarPago(Long deudaId, Long pagoId, BigDecimal nuevoImporte) {
 
         Pago pago = pagoRepository.findById(pagoId).orElse(null);
 
@@ -116,14 +115,11 @@ public class PagoService {
                 "El pago no pertenece a esta deuda");
         }
 
-        if (nuevoImporte <= 0) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, "El importe debe ser positivo");
-        }
+        validarImporte(nuevoImporte);
 
-        double totalPagado = calcularTotalPagado(pago.getDeudaId());
+        BigDecimal totalPagado = calcularTotalPagado(pago.getDeudaId());
 
-        double pendienteSinEstePago = totalPagado - pago.getImporte();
+        BigDecimal totalSinEstePago = totalPagado.subtract(pago.getImporte());
 
         Deuda deuda = deudaRepository.findById(
             pago.getDeudaId()
@@ -134,10 +130,10 @@ public class PagoService {
                 HttpStatus.NOT_FOUND, "Deuda no encontrada");
         }
 
-        double importeDisponible =
-            deuda.getImporte() - pendienteSinEstePago;
+        BigDecimal importeDisponible =
+            deuda.getImporte().subtract(totalSinEstePago);
 
-        if (nuevoImporte > importeDisponible) {
+        if (nuevoImporte.compareTo(importeDisponible) > 0) {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "El nuevo importe supera lo que queda pendiente");
@@ -176,6 +172,7 @@ public class PagoService {
         return pagoEliminado;
     }
 
+    // CONVERTIR PAGO A DTO
     public PagoDTO convertirADTO(Pago pago) {
         return new PagoDTO(
             pago.getId(),
@@ -195,10 +192,34 @@ public class PagoService {
                 HttpStatus.NOT_FOUND, "Deuda no encontrada");
         }
 
-        double totalPagado = calcularTotalPagado(deudaId);
+        BigDecimal totalPagado = calcularTotalPagado(deudaId);
 
-        deuda.setPagada(totalPagado >= deuda.getImporte());
+        deuda.setPagada(
+            totalPagado.compareTo(deuda.getImporte()) >= 0
+        );
 
         deudaRepository.save(deuda);
+    }
+
+    // VALIDAR IMPORTE
+    private void validarImporte(BigDecimal importe) {
+
+        if (importe == null || importe.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El importe debe ser positivo");
+        }
+
+        if (importe.scale() > 2) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El importe no puede tener más de dos decimales");
+        }
+
+        if ((long) importe.precision() - importe.scale() > 17) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El importe supera el máximo permitido");
+        }
     }
 }

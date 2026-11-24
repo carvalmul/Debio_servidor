@@ -1,4 +1,7 @@
+
 package com.debio.dto;
+
+import java.math.BigDecimal;
 
 public class DeudaDTO {
 
@@ -8,16 +11,16 @@ public class DeudaDTO {
     private String personaDeudora;
     private String personaAcreedora;
     private String concepto;
-    private double importe;
+    private BigDecimal importe;
     private boolean pagada;
-    private double totalPagado;
-    private double importePendiente;
+    private BigDecimal totalPagado;
+    private BigDecimal importePendiente;
 
     public DeudaDTO(Long id, Long personaDeudoraId,
                     Long personaAcreedoraId, String personaDeudora,
                     String personaAcreedora, String concepto,
-                    double importe, boolean pagada,
-                    double totalPagado, double importePendiente) {
+                    BigDecimal importe, boolean pagada,
+                    BigDecimal totalPagado, BigDecimal importePendiente) {
 
         this.id = id;
         this.personaDeudoraId = personaDeudoraId;
@@ -55,7 +58,7 @@ public class DeudaDTO {
         return concepto;
     }
 
-    public double getImporte() {
+    public BigDecimal getImporte() {
         return importe;
     }
 
@@ -63,11 +66,11 @@ public class DeudaDTO {
         return pagada;
     }
 
-    public double getTotalPagado() {
+    public BigDecimal getTotalPagado() {
         return totalPagado;
     }
 
-    public double getImportePendiente() {
+    public BigDecimal getImportePendiente() {
         return importePendiente;
     }
 }

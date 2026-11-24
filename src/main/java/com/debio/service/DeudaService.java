@@ -1,6 +1,7 @@
 
 package com.debio.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -131,9 +132,9 @@ public class DeudaService {
             }
 
             // Comprobar que el importe no sea inferior a lo pagado
-            double totalPagado = calcularTotalPagado(id);
+            BigDecimal totalPagado = calcularTotalPagado(id);
 
-            if (deudaModificada.getImporte() < totalPagado) {
+            if (deudaModificada.getImporte().compareTo(totalPagado) < 0) {
                 throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "El nuevo importe no puede ser inferior al total ya pagado"
@@ -146,7 +147,9 @@ public class DeudaService {
             deuda.setConcepto(deudaModificada.getConcepto());
             deuda.setImporte(deudaModificada.getImporte());
 
-            deuda.setPagada(totalPagado >= deuda.getImporte());
+            deuda.setPagada(
+                totalPagado.compareTo(deuda.getImporte()) >= 0
+            );
 
             Deuda deudaActualizada = deudaRepository.save(deuda);
 
@@ -176,14 +179,15 @@ public class DeudaService {
 
     // CALCULAR TOTAL QUE DEBO
 
-    public double calcularTotalQueDebo(Long personaId) {
+    public BigDecimal calcularTotalQueDebo(Long personaId) {
         validarPersonaExiste(personaId);
-        double total = 0;
+
+        BigDecimal total = BigDecimal.ZERO;
 
         for (Deuda deuda : deudaRepository.findAll()) {
             if (deuda.getPersonaDeudoraId().equals(personaId)
                     && !deuda.isPagada()) {
-                total += calcularImportePendiente(deuda);
+                total = total.add(calcularImportePendiente(deuda));
             }
         }
 
@@ -192,14 +196,15 @@ public class DeudaService {
 
     // CALCULAR TOTAL QUE ME DEBEN
 
-    public double calcularTotalQueMeDeben(Long personaId) {
+    public BigDecimal calcularTotalQueMeDeben(Long personaId) {
         validarPersonaExiste(personaId);
-        double total = 0;
+
+        BigDecimal total = BigDecimal.ZERO;
 
         for (Deuda deuda : deudaRepository.findAll()) {
             if (deuda.getPersonaAcreedoraId().equals(personaId)
                     && !deuda.isPagada()) {
-                total += calcularImportePendiente(deuda);
+                total = total.add(calcularImportePendiente(deuda));
             }
         }
 
@@ -208,30 +213,37 @@ public class DeudaService {
 
     // CALCULAR SALDO NETO
 
-    public double calcularSaldoNeto(Long personaId) {
+    public BigDecimal calcularSaldoNeto(Long personaId) {
         validarPersonaExiste(personaId);
 
-        double totalQueDebo = calcularTotalQueDebo(personaId);
-        double totalQueMeDeben = calcularTotalQueMeDeben(personaId);
+        BigDecimal totalQueDebo = calcularTotalQueDebo(personaId);
+        BigDecimal totalQueMeDeben = calcularTotalQueMeDeben(personaId);
 
-        return totalQueMeDeben - totalQueDebo;
+        return totalQueMeDeben.subtract(totalQueDebo);
     }
 
-    public double calcularTotalPagado(Long deudaId) {
-        double total = 0;
+    // CALCULAR TOTAL PAGADO
+
+    public BigDecimal calcularTotalPagado(Long deudaId) {
+        BigDecimal total = BigDecimal.ZERO;
 
         List<Pago> pagos = pagoRepository.findByDeudaId(deudaId);
 
         for (Pago pago : pagos) {
-            total += pago.getImporte();
+            total = total.add(pago.getImporte());
         }
 
         return total;
     }
 
-    private double calcularImportePendiente(Deuda deuda) {
-        double pendiente = deuda.getImporte() - calcularTotalPagado(deuda.getId());
-        return Math.max(0, pendiente);
+    // CALCULAR IMPORTE PENDIENTE
+
+    private BigDecimal calcularImportePendiente(Deuda deuda) {
+        BigDecimal pendiente = deuda.getImporte().subtract(
+            calcularTotalPagado(deuda.getId())
+        );
+
+        return pendiente.max(BigDecimal.ZERO);
     }
 
     private void validarPersonaExiste(Long personaId) {
@@ -264,8 +276,11 @@ public class DeudaService {
             );
         }
 
-        double totalPagado = calcularTotalPagado(deuda.getId());
-        double importePendiente = calcularImportePendiente(deuda);
+        BigDecimal totalPagado = calcularTotalPagado(deuda.getId());
+
+        BigDecimal importePendiente = deuda.getImporte()
+            .subtract(totalPagado)
+            .max(BigDecimal.ZERO);
 
         return new DeudaDTO(
             deuda.getId(),

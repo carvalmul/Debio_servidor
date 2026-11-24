@@ -1,5 +1,9 @@
+
 package com.debio.dto;
 
+import java.math.BigDecimal;
+
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -9,13 +13,18 @@ public class CrearDeudaDTO {
     @NotNull
     @Positive
     private Long personaDeudoraId;
+
     @NotNull
     @Positive
     private Long personaAcreedoraId;
+
     @NotBlank
-    private String concepto;    
+    private String concepto;
+
+    @NotNull
     @Positive
-    private double importe;
+    @Digits(integer = 17, fraction = 2)
+    private BigDecimal importe;
 
     public Long getPersonaDeudoraId() {
         return personaDeudoraId;
@@ -41,11 +50,11 @@ public class CrearDeudaDTO {
         this.concepto = concepto;
     }
 
-    public double getImporte() {
+    public BigDecimal getImporte() {
         return importe;
     }
 
-    public void setImporte(double importe) {
+    public void setImporte(BigDecimal importe) {
         this.importe = importe;
     }
 }

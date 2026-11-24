@@ -1,15 +1,17 @@
+
 package com.debio.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public class PagoDTO {
 
     private Long id;
-    private double importe;
+    private BigDecimal importe;
     private LocalDate fecha;
     private Long deudaId;
 
-    public PagoDTO(Long id, double importe, LocalDate fecha, Long deudaId) {
+    public PagoDTO(Long id, BigDecimal importe, LocalDate fecha, Long deudaId) {
         this.id = id;
         this.importe = importe;
         this.fecha = fecha;
@@ -20,7 +22,7 @@ public class PagoDTO {
         return id;
     }
 
-    public double getImporte() {
+    public BigDecimal getImporte() {
         return importe;
     }
 
