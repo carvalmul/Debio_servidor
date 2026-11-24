@@ -1,5 +1,7 @@
+
 package com.debio.controller;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,7 +29,8 @@ public class PagoController {
 
     // REGISTRAR UN PAGO
     @PostMapping
-    public PagoDTO registrarPago(@PathVariable Long deudaId, @RequestParam double importe) {
+    public PagoDTO registrarPago(@PathVariable Long deudaId,
+                                 @RequestParam BigDecimal importe) {
         return pagoService.registrarPago(importe, deudaId);
     }
 
@@ -40,14 +43,15 @@ public class PagoController {
     // ACTUALIZAR UN PAGO
     @PutMapping("/{pagoId}")
     public PagoDTO actualizarPago(@PathVariable Long deudaId,
-                                @PathVariable Long pagoId,
-                                @RequestParam double importe) {
+                                  @PathVariable Long pagoId,
+                                  @RequestParam BigDecimal importe) {
         return pagoService.actualizarPago(deudaId, pagoId, importe);
     }
 
     // ELIMINAR UN PAGO
     @DeleteMapping("/{pagoId}")
-    public PagoDTO eliminarPago(@PathVariable Long deudaId, @PathVariable Long pagoId) {
+    public PagoDTO eliminarPago(@PathVariable Long deudaId,
+                                @PathVariable Long pagoId) {
         return pagoService.eliminarPago(deudaId, pagoId);
     }
 

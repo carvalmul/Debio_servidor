@@ -1,11 +1,16 @@
+
 package com.debio.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 @Entity
@@ -15,8 +20,11 @@ public class Pago {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @NotNull
     @Positive
-    private double importe;
+    @Digits(integer = 17, fraction = 2)
+    @Column(precision = 19, scale = 2, nullable = false)
+    private BigDecimal importe;
 
     private LocalDate fecha;
 
@@ -25,7 +33,7 @@ public class Pago {
     public Pago() {
     }
 
-    public Pago(double importe, Long deudaId) {
+    public Pago(BigDecimal importe, Long deudaId) {
         this.importe = importe;
         this.deudaId = deudaId;
         this.fecha = LocalDate.now();
@@ -39,11 +47,11 @@ public class Pago {
         this.id = id;
     }
 
-    public double getImporte() {
+    public BigDecimal getImporte() {
         return importe;
     }
 
-    public void setImporte(double importe) {
+    public void setImporte(BigDecimal importe) {
         this.importe = importe;
     }
 

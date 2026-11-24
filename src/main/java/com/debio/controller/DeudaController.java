@@ -1,5 +1,7 @@
+
 package com.debio.controller;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import com.debio.dto.CrearDeudaDTO;
@@ -99,21 +101,21 @@ public class DeudaController {
     // CALCULAR TOTAL QUE DEBO
 
     @GetMapping("/deudas/total-que-debo")
-    public double calcularTotalQueDebo(@RequestParam Long personaId) {
+    public BigDecimal calcularTotalQueDebo(@RequestParam Long personaId) {
         return deudaService.calcularTotalQueDebo(personaId);
     }
 
     // CALCULAR TOTAL QUE ME DEBEN
 
     @GetMapping("/deudas/total-que-me-deben")
-    public double calcularTotalQueMeDeben(@RequestParam Long personaId) {
+    public BigDecimal calcularTotalQueMeDeben(@RequestParam Long personaId) {
         return deudaService.calcularTotalQueMeDeben(personaId);
     }
 
     // CALCULAR SALDO NETO
 
     @GetMapping("/deudas/saldo-neto")
-    public double calcularSaldoNeto(@RequestParam Long personaId) {
+    public BigDecimal calcularSaldoNeto(@RequestParam Long personaId) {
         return deudaService.calcularSaldoNeto(personaId);
     }
 }
