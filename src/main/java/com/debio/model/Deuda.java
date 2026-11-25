@@ -1,4 +1,3 @@
-
 package com.debio.model;
 
 import java.math.BigDecimal;
@@ -19,6 +18,8 @@ public class Deuda {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    private Long usuarioId;
     private Long personaDeudoraId;
     private Long personaAcreedoraId;
 
@@ -40,6 +41,7 @@ public class Deuda {
                  Long personaAcreedoraId,
                  String concepto,
                  BigDecimal importe) {
+
         this.personaDeudoraId = personaDeudoraId;
         this.personaAcreedoraId = personaAcreedoraId;
         this.concepto = concepto;
@@ -52,6 +54,14 @@ public class Deuda {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getUsuarioId() {
+        return usuarioId;
+    }
+
+    public void setUsuarioId(Long usuarioId) {
+        this.usuarioId = usuarioId;
     }
 
     public Long getPersonaDeudoraId() {
