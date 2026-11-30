@@ -116,7 +116,25 @@ public class DeudaService {
         Deuda deuda = buscarVisible(id, usuario.getId());
         if (deuda == null) return null;
         if (deuda.getAmistadId() != null) {
-            throw error(HttpStatus.CONFLICT, "No se puede editar una deuda compartida; cancela la propuesta pendiente y crea otra");
+            Amistad amistad = amistadService.bloquear(deuda.getAmistadId(), usuario.getId());
+            entityManager.refresh(deuda);
+            if (!usuario.getId().equals(deuda.getUsuarioId()) || !"PENDIENTE".equals(deuda.getEstadoCompartida())) {
+                throw error(HttpStatus.CONFLICT, "Solo puedes editar tus propuestas pendientes; las deudas aceptadas requieren acuerdo de ambos");
+            }
+            DeudaDTO visible = convertirADTO(deuda, usuario);
+            if (!visible.getPersonaDeudoraId().equals(datos.getPersonaDeudoraId())
+                    || !visible.getPersonaAcreedoraId().equals(datos.getPersonaAcreedoraId())) {
+                throw error(HttpStatus.CONFLICT, "No puedes cambiar los participantes de una propuesta; cancélala y crea otra");
+            }
+            BigDecimal pagado = totalPagadoInterno(id);
+            if (datos.getImporte().compareTo(pagado) < 0) {
+                throw error(HttpStatus.BAD_REQUEST, "El nuevo importe no puede ser inferior al total ya pagado");
+            }
+            deuda.setConcepto(datos.getConcepto());
+            deuda.setImporte(datos.getImporte());
+            deuda.avanzarRevisionPropuesta();
+            deuda.setPagada(pagado.compareTo(deuda.getImporte()) == 0);
+            return convertirADTO(deudaRepository.saveAndFlush(deuda), usuario);
         }
         Persona deudor = validarPersonaExiste(datos.getPersonaDeudoraId(), usuario.getId());
         Persona acreedor = validarPersonaExiste(datos.getPersonaAcreedoraId(), usuario.getId());
@@ -151,7 +169,7 @@ public class DeudaService {
         }
         if (deuda.isImportadaDeLocal() && "PENDIENTE".equals(deuda.getEstadoCompartida())) {
             deuda.volverAPrivada();
-            return convertirADTO(deudaRepository.save(deuda), usuario);
+            return convertirADTO(deudaRepository.saveAndFlush(deuda), usuario);
         }
         DeudaDTO respuesta = convertirADTO(deuda, usuario);
         pagoRepository.deleteByDeudaId(id);
@@ -159,8 +177,88 @@ public class DeudaService {
         return respuesta;
     }
 
+    // Los cambios de una deuda aceptada requieren la confirmación de la otra cuenta.
+    // Los pagos y las compensaciones existentes nunca se eliminan por esta vía.
     @Transactional
-    public DeudaDTO responderDeuda(Long id, boolean aceptar) {
+    public DeudaDTO solicitarCambio(Long id, CrearDeudaDTO datos, boolean eliminar) {
+        Usuario usuario = usuarioService.bloquearUsuarioActual();
+        Deuda deuda = obtenerDeudaVisible(id);
+        if (deuda.getAmistadId() == null) throw error(HttpStatus.CONFLICT, "La deuda es privada");
+        Amistad amistad = amistadService.bloquear(deuda.getAmistadId(), usuario.getId());
+        entityManager.refresh(deuda);
+        if (!"ACEPTADA".equals(deuda.getEstadoCompartida()) || deuda.getTipoCambio() != null) {
+            throw error(HttpStatus.CONFLICT, "La deuda no está aceptada o ya tiene una solicitud pendiente");
+        }
+        if (eliminar) {
+            if (!pagoRepository.findByDeudaId(id).isEmpty()) {
+                throw error(HttpStatus.CONFLICT, "No se puede borrar una deuda compartida con historial de pagos o compensaciones");
+            }
+            deuda.solicitarCambio(usuario.getId(), "ELIMINAR", null, null);
+        } else {
+            DeudaDTO visible = convertirADTO(deuda, usuario);
+            if (!visible.getPersonaDeudoraId().equals(datos.getPersonaDeudoraId())
+                    || !visible.getPersonaAcreedoraId().equals(datos.getPersonaAcreedoraId())) {
+                throw error(HttpStatus.CONFLICT, "Los participantes no se pueden cambiar");
+            }
+            if (datos.getImporte().compareTo(totalPagadoInterno(id)) < 0) {
+                throw error(HttpStatus.BAD_REQUEST, "El importe no puede ser inferior al total pagado");
+            }
+            deuda.solicitarCambio(usuario.getId(), "EDITAR", datos.getConcepto(), datos.getImporte());
+        }
+        deudaRepository.saveAndFlush(deuda);
+        String email = amistadService.buscarUsuario(amistad.otroUsuario(usuario.getId())).getEmail();
+        String nombre = usuario.getNombre();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try { correoService.enviarCambioDeuda(email, nombre); }
+                catch (RuntimeException e) { LOGGER.warn("No se pudo enviar el aviso de cambio de deuda"); }
+            }
+        });
+        return convertirADTO(deuda, usuario);
+    }
+
+    @Transactional
+    public void responderCambio(Long id, Long revision, String accion) {
+        Usuario usuario = usuarioService.bloquearUsuarioActual();
+        Deuda deuda = obtenerDeudaVisible(id);
+        if (deuda.getAmistadId() == null) throw error(HttpStatus.CONFLICT, "La deuda es privada");
+        Amistad amistad = amistadService.bloquear(deuda.getAmistadId(), usuario.getId());
+        entityManager.refresh(deuda);
+        if (!"ACEPTADA".equals(deuda.getEstadoCompartida()) || deuda.getTipoCambio() == null
+                || !java.util.Objects.equals(revision, deuda.getRevisionPropuesta())) {
+            throw error(HttpStatus.CONFLICT, "La solicitud ha cambiado. Actualiza los datos");
+        }
+        boolean solicitante = usuario.getId().equals(deuda.getSolicitanteCambioId());
+        if ("CANCELAR".equals(accion)) {
+            if (!solicitante) throw error(HttpStatus.FORBIDDEN, "Solo el solicitante puede cancelar");
+        } else if ("ACEPTAR".equals(accion) || "RECHAZAR".equals(accion)) {
+            if (solicitante) throw error(HttpStatus.FORBIDDEN, "Solo la otra persona puede responder");
+        } else throw error(HttpStatus.BAD_REQUEST, "Acción inválida");
+        if ("ACEPTAR".equals(accion)) {
+            if ("ELIMINAR".equals(deuda.getTipoCambio())) {
+                if (!pagoRepository.findByDeudaId(id).isEmpty()) {
+                    throw error(HttpStatus.CONFLICT, "La deuda tiene pagos nuevos. Rechaza o cancela la solicitud");
+                }
+                deudaRepository.delete(deuda);
+                deudaRepository.flush();
+                return;
+            }
+            BigDecimal pagado = totalPagadoInterno(id);
+            if (deuda.getImportePropuesto().compareTo(pagado) < 0) {
+                throw error(HttpStatus.CONFLICT, "Hay pagos nuevos. Rechaza o cancela la solicitud");
+            }
+            deuda.setConcepto(deuda.getConceptoPropuesto());
+            deuda.setImporte(deuda.getImportePropuesto());
+            deuda.setPagada(pagado.compareTo(deuda.getImporte()) == 0);
+        }
+        deuda.limpiarCambio();
+        deudaRepository.saveAndFlush(deuda);
+        if ("ACEPTAR".equals(accion)) compensar(amistad);
+    }
+
+    @Transactional
+    public DeudaDTO responderDeuda(Long id, boolean aceptar, Long revision) {
         Usuario usuario = usuarioService.obtenerUsuarioActual();
         Deuda deuda = obtenerDeudaVisible(id);
         if (deuda.getAmistadId() == null) throw error(HttpStatus.BAD_REQUEST, "La deuda es privada");
@@ -168,6 +266,9 @@ public class DeudaService {
         entityManager.refresh(deuda);
         if (!"PENDIENTE".equals(deuda.getEstadoCompartida()) || usuario.getId().equals(deuda.getUsuarioId())) {
             throw error(HttpStatus.CONFLICT, "Solo tu amigo puede responder a tu propuesta pendiente");
+        }
+        if (aceptar && !java.util.Objects.equals(deuda.getRevisionPropuesta(), revision)) {
+            throw error(HttpStatus.CONFLICT, "La propuesta ha cambiado. Actualiza y revisa sus datos antes de aceptar");
         }
         if (aceptar && !"ACEPTADA".equals(amistad.getEstado())) {
             throw error(HttpStatus.CONFLICT, "La amistad ya no está activa");
@@ -178,6 +279,14 @@ public class DeudaService {
             deuda.volverAPrivada();
             deudaRepository.saveAndFlush(deuda);
             return respuesta;
+        }
+        if (aceptar && deuda.isImportadaDeLocal()) {
+            Long propietario = deuda.getUsuarioId();
+            Long propia = amistadService.buscarUsuario(propietario).getPersonaPropiaId();
+            Long amigo = amistad.personaDelOtro(propietario);
+            boolean propietarioDeudor = propietario.equals(deuda.getUsuarioDeudorId());
+            deuda.setPersonaDeudoraId(propietarioDeudor ? propia : amigo);
+            deuda.setPersonaAcreedoraId(propietarioDeudor ? amigo : propia);
         }
         deudaRepository.saveAndFlush(deuda);
         if (aceptar) compensar(amistad);
@@ -317,12 +426,18 @@ public class DeudaService {
         dto.setCompartida(compartida);
         if (compartida) {
             dto.setEstado(deuda.getEstadoCompartida());
+            dto.setRevisionPropuesta(deuda.getRevisionPropuesta());
             boolean creador = usuario.getId().equals(deuda.getUsuarioId());
             boolean aceptada = "ACEPTADA".equals(dto.getEstado());
             dto.setPuedeAceptar(!creador && "PENDIENTE".equals(dto.getEstado()));
-            dto.setPuedeEditar(false);
+            dto.setPuedeEditar(creador && "PENDIENTE".equals(dto.getEstado()));
             dto.setPuedeEliminar(creador && !aceptada);
             dto.setPuedeRegistrarPago(aceptada && usuario.getId().equals(deuda.getUsuarioAcreedorId()));
+            boolean cambio = deuda.getTipoCambio() != null;
+            boolean solicitante = usuario.getId().equals(deuda.getSolicitanteCambioId());
+            dto.configurarCambio(aceptada && !cambio, aceptada && !cambio && total.signum() == 0,
+                    aceptada && cambio && !solicitante, aceptada && cambio && solicitante,
+                    deuda.getTipoCambio(), deuda.getConceptoPropuesto(), deuda.getImportePropuesto());
         }
         return dto;
     }

@@ -47,6 +47,12 @@ public class AmistadController {
         return amistadService.vincularContacto(id, personaId);
     }
 
+    @PostMapping("/{id}/separar-contacto-anterior")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void separarContactoAnterior(@PathVariable Long id) {
+        amistadService.separarContactoAnterior(id);
+    }
+
     @PostMapping("/deudas/{id}/compartir")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void compartirExistente(@PathVariable Long id) {

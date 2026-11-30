@@ -74,6 +74,33 @@ public class DeudaDTO {
         return importePendiente;
     }
 
+    private boolean puedeSolicitarCambio;
+    private boolean puedeSolicitarEliminar;
+    private boolean puedeResponderCambio;
+    private boolean puedeCancelarCambio;
+    private String tipoCambio;
+    private String conceptoPropuesto;
+    private BigDecimal importePropuesto;
+    public boolean isPuedeSolicitarCambio() { return puedeSolicitarCambio; }
+    public boolean isPuedeSolicitarEliminar() { return puedeSolicitarEliminar; }
+    public boolean isPuedeResponderCambio() { return puedeResponderCambio; }
+    public boolean isPuedeCancelarCambio() { return puedeCancelarCambio; }
+    public String getTipoCambio() { return tipoCambio; }
+    public String getConceptoPropuesto() { return conceptoPropuesto; }
+    public BigDecimal getImportePropuesto() { return importePropuesto; }
+    public void configurarCambio(boolean solicitar, boolean eliminar, boolean responder, boolean cancelar,
+            String tipo, String concepto, BigDecimal importe) {
+        puedeSolicitarCambio = solicitar;
+        puedeSolicitarEliminar = eliminar;
+        puedeResponderCambio = responder;
+        puedeCancelarCambio = cancelar;
+        tipoCambio = tipo;
+        conceptoPropuesto = concepto;
+        importePropuesto = importe;
+    }
+    private Long revisionPropuesta;
+    public Long getRevisionPropuesta() { return revisionPropuesta; }
+    public void setRevisionPropuesta(Long revision) { revisionPropuesta = revision; }
     private boolean compartida;
     private String estado = "ACEPTADA";
     private boolean puedeAceptar;

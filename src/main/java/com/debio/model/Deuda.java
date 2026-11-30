@@ -111,6 +111,32 @@ public class Deuda {
     private String estadoCompartida;
     // Nullable for existing PostgreSQL rows. Only set for proposals from private debts.
     private Boolean importadaDeLocal;
+    private Long revisionPropuesta;
+    private Long solicitanteCambioId;
+    private String tipoCambio;
+    private String conceptoPropuesto;
+    @Column(precision = 19, scale = 2)
+    private BigDecimal importePropuesto;
+    public Long getSolicitanteCambioId() { return solicitanteCambioId; }
+    public String getTipoCambio() { return tipoCambio; }
+    public String getConceptoPropuesto() { return conceptoPropuesto; }
+    public BigDecimal getImportePropuesto() { return importePropuesto; }
+    public void solicitarCambio(Long usuario, String tipo, String concepto, BigDecimal importe) {
+        solicitanteCambioId = usuario;
+        tipoCambio = tipo;
+        conceptoPropuesto = concepto;
+        importePropuesto = importe;
+        avanzarRevisionPropuesta();
+    }
+    public void limpiarCambio() {
+        solicitanteCambioId = null;
+        tipoCambio = null;
+        conceptoPropuesto = null;
+        importePropuesto = null;
+        avanzarRevisionPropuesta();
+    }
+    public Long getRevisionPropuesta() { return revisionPropuesta; }
+    public void avanzarRevisionPropuesta() { revisionPropuesta = revisionPropuesta == null ? 1L : revisionPropuesta + 1; }
     public boolean isImportadaDeLocal() { return Boolean.TRUE.equals(importadaDeLocal); }
     public void setImportadaDeLocal(Boolean valor) { importadaDeLocal = valor; }
     public void volverAPrivada() {
@@ -119,6 +145,7 @@ public class Deuda {
         usuarioAcreedorId = null;
         estadoCompartida = null;
         importadaDeLocal = null;
+        avanzarRevisionPropuesta();
     }
     public Long getAmistadId() { return amistadId; }
     public void setAmistadId(Long amistadId) { this.amistadId = amistadId; }

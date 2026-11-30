@@ -130,13 +130,29 @@ public class DeudaController {
     }
 
 
+    @PostMapping("/deudas/{id}/solicitar-edicion")
+    public DeudaDTO solicitarEdicion(@PathVariable Long id, @Valid @RequestBody CrearDeudaDTO datos) {
+        return deudaService.solicitarCambio(id, datos, false);
+    }
+
+    @PostMapping("/deudas/{id}/solicitar-eliminacion")
+    public DeudaDTO solicitarEliminacion(@PathVariable Long id) {
+        return deudaService.solicitarCambio(id, null, true);
+    }
+
+    @PostMapping("/deudas/{id}/responder-cambio")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void responderCambio(@PathVariable Long id, @RequestParam Long revision, @RequestParam String accion) {
+        deudaService.responderCambio(id, revision, accion);
+    }
+
     @PostMapping("/deudas/{id}/aceptar")
-    public DeudaDTO aceptar(@PathVariable Long id) {
-        return deudaService.responderDeuda(id, true);
+    public DeudaDTO aceptar(@PathVariable Long id, @RequestParam(required = false) Long revision) {
+        return deudaService.responderDeuda(id, true, revision);
     }
 
     @PostMapping("/deudas/{id}/rechazar")
     public DeudaDTO rechazar(@PathVariable Long id) {
-        return deudaService.responderDeuda(id, false);
+        return deudaService.responderDeuda(id, false, null);
     }
 }

@@ -120,50 +120,65 @@ public class AmistadService {
         Usuario actual = usuarioService.bloquearUsuarioActual();
         Amistad amistad = bloquear(id, actual.getId());
         if (!"ACEPTADA".equals(amistad.getEstado())) throw conflicto("La amistad debe estar aceptada");
-        Long anteriorId = amistad.personaDelOtro(actual.getId());
-        if (personaId.equals(actual.getPersonaPropiaId()) || personaId.equals(anteriorId)) {
+        Long amigoId = amistad.personaDelOtro(actual.getId());
+        if (personaId.equals(actual.getPersonaPropiaId()) || personaId.equals(amigoId)) {
             throw conflicto("Selecciona un contacto local distinto de tu amigo y de ti");
         }
         Persona local = personaRepository.findByIdAndUsuarioId(personaId, actual.getId()).orElseThrow(this::noEncontrada);
-        Persona anterior = personaRepository.findByIdAndUsuarioId(anteriorId, actual.getId()).orElseThrow(this::noEncontrada);
-        if (buscarPorPersona(personaId) != null || vinculacionRepository.findByPropietarioIdAndPersonaId(actual.getId(), personaId).isPresent()
-                || vinculacionRepository.findByPropietarioIdAndPersonaId(actual.getId(), anteriorId).isPresent()) {
-            throw conflicto("Este contacto ya tiene una vinculación; no se puede fusionar");
+        if (buscarPorPersona(personaId) != null || vinculacionRepository.findByPropietarioIdAndPersonaId(actual.getId(), personaId).isPresent()) {
+            throw conflicto("Este contacto ya tiene otra vinculación");
         }
-        List<Deuda> deudas = deudaRepository.findAllByUsuarioId(actual.getId());
-        for (Deuda deuda : deudas) {
-            if ((personaId.equals(deuda.getPersonaDeudoraId()) && anteriorId.equals(deuda.getPersonaAcreedoraId()))
-                    || (anteriorId.equals(deuda.getPersonaDeudoraId()) && personaId.equals(deuda.getPersonaAcreedoraId()))) {
-                throw conflicto("Hay una deuda entre los dos contactos; resuélvela antes de vincularlos");
-            }
+        if (local.getAmistadLocalId() != null && !id.equals(local.getAmistadLocalId())) {
+            throw conflicto("El contacto local ya está relacionado con otro amigo");
         }
-        if (amistad.getUsuarioAId().equals(actual.getId())) amistad.setPersonaAId(local.getId());
-        else amistad.setPersonaBId(local.getId());
-        amistadRepository.saveAndFlush(amistad);
+        local.setAmistadLocalId(id);
+        personaRepository.save(local);
         int propuestas = 0;
-        for (Deuda deuda : deudas) {
-            // El contacto local conserva su nombre y su ID; se elimina el duplicado automático.
-            boolean eraDelContactoLocal = personaId.equals(deuda.getPersonaDeudoraId()) || personaId.equals(deuda.getPersonaAcreedoraId());
-            if (anteriorId.equals(deuda.getPersonaDeudoraId())) deuda.setPersonaDeudoraId(personaId);
-            if (anteriorId.equals(deuda.getPersonaAcreedoraId())) deuda.setPersonaAcreedoraId(personaId);
-            if (eraDelContactoLocal && esCompartible(deuda, actual, amistad)) {
+        for (Deuda deuda : deudaRepository.findAllByUsuarioId(actual.getId())) {
+            if (esCompartible(deuda, actual, personaId)) {
                 prepararPropuesta(deuda, actual, amistad);
+                deudaRepository.save(deuda);
                 propuestas++;
             }
-            deudaRepository.save(deuda);
         }
         deudaRepository.flush();
-        personaRepository.delete(anterior);
         if (propuestas > 0) avisarPropuestas(actual, amistad);
         return propuestas;
     }
 
-    private boolean esCompartible(Deuda deuda, Usuario actual, Amistad amistad) {
+    private boolean esCompartible(Deuda deuda, Usuario actual, Long contacto) {
         Long propia = actual.getPersonaPropiaId();
-        Long contacto = amistad.personaDelOtro(actual.getId());
-        return deuda.getAmistadId() == null && !deuda.isPagada()
+        return deuda.getAmistadId() == null
                 && ((propia.equals(deuda.getPersonaDeudoraId()) && contacto.equals(deuda.getPersonaAcreedoraId()))
                 || (contacto.equals(deuda.getPersonaDeudoraId()) && propia.equals(deuda.getPersonaAcreedoraId())));
+    }
+
+    // Reparación explícita de una fusión anterior: no es posible deducir automáticamente
+    // si un contacto fue fusionado. El usuario confirma cuál era su contacto local.
+    @Transactional
+    public void separarContactoAnterior(Long id) {
+        Usuario actual = usuarioService.bloquearUsuarioActual();
+        Amistad amistad = bloquear(id, actual.getId());
+        if (!"ACEPTADA".equals(amistad.getEstado())) throw conflicto("La amistad debe estar aceptada");
+        Long anteriorId = amistad.personaDelOtro(actual.getId());
+        Persona local = personaRepository.findByIdAndUsuarioId(anteriorId, actual.getId()).orElseThrow(this::noEncontrada);
+        for (Persona persona : personaRepository.findAllByUsuarioId(actual.getId())) {
+            if (id.equals(persona.getAmistadLocalId())) throw conflicto("Ya existe un contacto local relacionado");
+        }
+        Long nuevoId = crearContacto(actual, buscarUsuario(amistad.otroUsuario(actual.getId())));
+        if (amistad.getUsuarioAId().equals(actual.getId())) amistad.setPersonaAId(nuevoId);
+        else amistad.setPersonaBId(nuevoId);
+        local.setAmistadLocalId(id);
+        personaRepository.save(local);
+        amistadRepository.saveAndFlush(amistad);
+        for (Deuda deuda : deudaRepository.findAllByUsuarioId(actual.getId())) {
+            if (!id.equals(deuda.getAmistadId())) continue;
+            if (deuda.isImportadaDeLocal() && "PENDIENTE".equals(deuda.getEstadoCompartida())) continue;
+            if (anteriorId.equals(deuda.getPersonaDeudoraId())) deuda.setPersonaDeudoraId(nuevoId);
+            if (anteriorId.equals(deuda.getPersonaAcreedoraId())) deuda.setPersonaAcreedoraId(nuevoId);
+            deudaRepository.save(deuda);
+        }
+        deudaRepository.flush();
     }
 
     private void prepararPropuesta(Deuda deuda, Usuario actual, Amistad amistad) {
@@ -180,12 +195,17 @@ public class AmistadService {
     public void compartirExistente(Long deudaId) {
         Usuario actual = usuarioService.bloquearUsuarioActual();
         Deuda deuda = deudaRepository.findByIdAndUsuarioId(deudaId, actual.getId()).orElseThrow(this::noEncontrada);
-        Amistad amistad = buscarPorPersona(deuda.getPersonaDeudoraId());
-        if (amistad == null) amistad = buscarPorPersona(deuda.getPersonaAcreedoraId());
+        Long contactoId = actual.getPersonaPropiaId().equals(deuda.getPersonaDeudoraId())
+                ? deuda.getPersonaAcreedoraId() : deuda.getPersonaDeudoraId();
+        Persona contacto = personaRepository.findByIdAndUsuarioId(contactoId, actual.getId()).orElseThrow(this::noEncontrada);
+        Amistad amistad = buscarPorPersona(contactoId);
+        if (amistad == null && contacto.getAmistadLocalId() != null) {
+            amistad = buscar(contacto.getAmistadLocalId(), actual.getId());
+        }
         if (amistad == null) throw conflicto("Primero vincula el contacto con un amigo");
         amistad = bloquear(amistad.getId(), actual.getId());
-        if (!"ACEPTADA".equals(amistad.getEstado()) || !esCompartible(deuda, actual, amistad)) {
-            throw conflicto("Solo se pueden compartir deudas privadas pendientes entre tú y tu amigo");
+        if (!"ACEPTADA".equals(amistad.getEstado()) || !esCompartible(deuda, actual, contactoId)) {
+            throw conflicto("Solo se pueden compartir deudas privadas entre tú y tu amigo");
         }
         prepararPropuesta(deuda, actual, amistad);
         deudaRepository.saveAndFlush(deuda);

@@ -51,6 +51,13 @@ public class CorreoService {
         enviar(email, "Debio · Propuesta de deuda", texto, contenido);
     }
 
+    public void enviarCambioDeuda(String email, String nombre) {
+        String texto = nombre + " te solicita modificar o eliminar una deuda compartida. Revisa Notificaciones: " + frontend;
+        String contenido = "<h2>Solicitud de cambio de deuda</h2><p>" + HtmlUtils.htmlEscape(nombre)
+                + " ha solicitado un cambio. La deuda actual no cambia hasta que lo confirmes.</p>" + enlace();
+        enviar(email, "Debio · Solicitud de cambio", texto, contenido);
+    }
+
     public void enviarAvisoCuenta(String email, String cambio) {
         String texto = "Se ha " + cambio + " en tu cuenta de Debio. Si no reconoces este cambio, protege tu cuenta y recupera tu contraseña desde Debio: " + frontend;
         String contenido = "<h2>Aviso de seguridad</h2><p>Se ha " + HtmlUtils.htmlEscape(cambio)

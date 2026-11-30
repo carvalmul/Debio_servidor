@@ -149,9 +149,9 @@ public class PersonaService {
 
     private PersonaDTO convertirADTO(Persona persona) {
 
-        return new PersonaDTO(
-                persona.getId(),
-                persona.getNombre()
-        );
+        PersonaDTO dto = new PersonaDTO(persona.getId(), persona.getNombre());
+        dto.setAmistadLocalId(persona.getAmistadLocalId());
+        dto.setTieneDeudas(deudaRepository.existsByPersonaDeudoraIdOrPersonaAcreedoraId(persona.getId(), persona.getId()));
+        return dto;
     }
 }
