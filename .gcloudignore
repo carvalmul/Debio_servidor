@@ -1,0 +1,11 @@
+.gcloudignore
+.git
+.gitignore
+.env
+.env.*
+*.env
+target/
+.vscode/
+.idea/
+*.log
+#!include:.gitignore

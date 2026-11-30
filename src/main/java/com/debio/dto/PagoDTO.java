@@ -33,4 +33,11 @@ public class PagoDTO {
     public Long getDeudaId() {
         return deudaId;
     }
+
+    private String tipo = "PAGO";
+    private String compensacionId;
+    public String getTipo() { return tipo; }
+    public void setTipo(String tipo) { this.tipo = tipo; }
+    public String getCompensacionId() { return compensacionId; }
+    public void setCompensacionId(String id) { this.compensacionId = id; }
 }

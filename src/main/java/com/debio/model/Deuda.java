@@ -103,4 +103,29 @@ public class Deuda {
     public void setPagada(boolean pagada) {
         this.pagada = pagada;
     }
+
+    // Nulos en deudas locales y antiguas: no se comparten sin consentimiento.
+    private Long amistadId;
+    private Long usuarioDeudorId;
+    private Long usuarioAcreedorId;
+    private String estadoCompartida;
+    // Nullable for existing PostgreSQL rows. Only set for proposals from private debts.
+    private Boolean importadaDeLocal;
+    public boolean isImportadaDeLocal() { return Boolean.TRUE.equals(importadaDeLocal); }
+    public void setImportadaDeLocal(Boolean valor) { importadaDeLocal = valor; }
+    public void volverAPrivada() {
+        amistadId = null;
+        usuarioDeudorId = null;
+        usuarioAcreedorId = null;
+        estadoCompartida = null;
+        importadaDeLocal = null;
+    }
+    public Long getAmistadId() { return amistadId; }
+    public void setAmistadId(Long amistadId) { this.amistadId = amistadId; }
+    public Long getUsuarioDeudorId() { return usuarioDeudorId; }
+    public void setUsuarioDeudorId(Long id) { this.usuarioDeudorId = id; }
+    public Long getUsuarioAcreedorId() { return usuarioAcreedorId; }
+    public void setUsuarioAcreedorId(Long id) { this.usuarioAcreedorId = id; }
+    public String getEstadoCompartida() { return estadoCompartida; }
+    public void setEstadoCompartida(String estado) { this.estadoCompartida = estado; }
 }

@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import com.debio.dto.CrearDeudaDTO;
+import com.debio.dto.DividirGastoDTO;
 import com.debio.dto.DeudaDTO;
 import com.debio.service.DeudaService;
 
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
@@ -117,5 +119,24 @@ public class DeudaController {
     @GetMapping("/deudas/saldo-neto")
     public BigDecimal calcularSaldoNeto(@RequestParam Long personaId) {
         return deudaService.calcularSaldoNeto(personaId);
+    }
+
+    // DIVIDIR UN GASTO ENTRE VARIAS PERSONAS
+
+    @PostMapping("/deudas/dividir")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<DeudaDTO> dividirGasto(@Valid @RequestBody DividirGastoDTO datos) {
+        return deudaService.dividirGasto(datos);
+    }
+
+
+    @PostMapping("/deudas/{id}/aceptar")
+    public DeudaDTO aceptar(@PathVariable Long id) {
+        return deudaService.responderDeuda(id, true);
+    }
+
+    @PostMapping("/deudas/{id}/rechazar")
+    public DeudaDTO rechazar(@PathVariable Long id) {
+        return deudaService.responderDeuda(id, false);
     }
 }

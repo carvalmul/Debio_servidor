@@ -73,4 +73,23 @@ public class DeudaDTO {
     public BigDecimal getImportePendiente() {
         return importePendiente;
     }
+
+    private boolean compartida;
+    private String estado = "ACEPTADA";
+    private boolean puedeAceptar;
+    private boolean puedeEditar = true;
+    private boolean puedeEliminar = true;
+    private boolean puedeRegistrarPago = true;
+    public boolean isCompartida() { return compartida; }
+    public void setCompartida(boolean compartida) { this.compartida = compartida; }
+    public String getEstado() { return estado; }
+    public void setEstado(String estado) { this.estado = estado; }
+    public boolean isPuedeAceptar() { return puedeAceptar; }
+    public void setPuedeAceptar(boolean puedeAceptar) { this.puedeAceptar = puedeAceptar; }
+    public boolean isPuedeEditar() { return puedeEditar; }
+    public void setPuedeEditar(boolean puedeEditar) { this.puedeEditar = puedeEditar; }
+    public boolean isPuedeEliminar() { return puedeEliminar; }
+    public void setPuedeEliminar(boolean puedeEliminar) { this.puedeEliminar = puedeEliminar; }
+    public boolean isPuedeRegistrarPago() { return puedeRegistrarPago; }
+    public void setPuedeRegistrarPago(boolean puedeRegistrarPago) { this.puedeRegistrarPago = puedeRegistrarPago; }
 }

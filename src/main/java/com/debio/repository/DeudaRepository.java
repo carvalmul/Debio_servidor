@@ -18,4 +18,8 @@ public interface DeudaRepository
     boolean existsByPersonaDeudoraIdOrPersonaAcreedoraId(
             Long personaDeudoraId,
             Long personaAcreedoraId);
+
+
+    List<Deuda> findAllByAmistadId(Long amistadId);
+    List<Deuda> findAllByUsuarioDeudorIdOrUsuarioAcreedorId(Long deudor, Long acreedor);
 }

@@ -20,23 +20,23 @@ public class PagoService {
 
     private final PagoRepository pagoRepository;
     private final DeudaRepository deudaRepository;
-    private final UsuarioService usuarioService;
+    private final DeudaService deudaService;
 
     public PagoService(
             PagoRepository pagoRepository,
             DeudaRepository deudaRepository,
-            UsuarioService usuarioService) {
+            DeudaService deudaService) {
 
         this.pagoRepository = pagoRepository;
         this.deudaRepository = deudaRepository;
-        this.usuarioService = usuarioService;
+        this.deudaService = deudaService;
     }
 
     @Transactional
     public PagoDTO registrarPago(
             BigDecimal importe, Long deudaId) {
 
-        Deuda deuda = obtenerDeudaPropia(deudaId);
+        Deuda deuda = deudaService.obtenerDeudaParaPago(deudaId, false);
 
         validarImporte(importe);
 
@@ -107,7 +107,7 @@ public class PagoService {
             Long pagoId,
             BigDecimal nuevoImporte) {
 
-        Deuda deuda = obtenerDeudaPropia(deudaId);
+        Deuda deuda = deudaService.obtenerDeudaParaPago(deudaId, true);
 
         Pago pago = obtenerPagoPropio(deudaId, pagoId);
 
@@ -142,7 +142,7 @@ public class PagoService {
     @Transactional
     public PagoDTO eliminarPago(Long deudaId, Long pagoId) {
 
-        obtenerDeudaPropia(deudaId);
+        deudaService.obtenerDeudaParaPago(deudaId, true);
 
         Pago pago = obtenerPagoPropio(deudaId, pagoId);
 
@@ -157,12 +157,15 @@ public class PagoService {
 
     public PagoDTO convertirADTO(Pago pago) {
 
-        return new PagoDTO(
+        PagoDTO dto = new PagoDTO(
                 pago.getId(),
                 pago.getImporte(),
                 pago.getFecha(),
                 pago.getDeudaId()
         );
+        dto.setTipo(pago.getTipo());
+        dto.setCompensacionId(pago.getCompensacionId());
+        return dto;
     }
 
     private void actualizarEstadoDeuda(Long deudaId) {
@@ -180,17 +183,7 @@ public class PagoService {
     }
 
     private Deuda obtenerDeudaPropia(Long deudaId) {
-
-        Long usuarioId =
-                usuarioService.obtenerUsuarioActualId();
-
-        return deudaRepository
-                .findByIdAndUsuarioId(deudaId, usuarioId)
-                .orElseThrow(() ->
-                        new ResponseStatusException(
-                                HttpStatus.NOT_FOUND,
-                                "Deuda no encontrada"
-                        ));
+        return deudaService.obtenerDeudaVisible(deudaId);
     }
 
     private Pago obtenerPagoPropio(
@@ -203,17 +196,10 @@ public class PagoService {
                                 "Pago no encontrado"
                         ));
 
-        Long usuarioId =
-                usuarioService.obtenerUsuarioActualId();
-
-        deudaRepository
-                .findByIdAndUsuarioId(
-                        pago.getDeudaId(), usuarioId)
-                .orElseThrow(() ->
-                        new ResponseStatusException(
-                                HttpStatus.NOT_FOUND,
-                                "Pago no encontrado"
-                        ));
+        deudaService.obtenerDeudaVisible(pago.getDeudaId());
+        if ("COMPENSACION".equals(pago.getTipo())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Una compensación no puede editarse ni eliminarse");
+        }
 
         if (!pago.getDeudaId().equals(deudaId)) {
 
