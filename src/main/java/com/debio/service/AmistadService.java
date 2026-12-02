@@ -55,27 +55,57 @@ public class AmistadService {
         Usuario actual = usuarioService.obtenerUsuarioActual();
         entityManager.refresh(actual, LockModeType.PESSIMISTIC_WRITE);
         actual = usuarioService.obtenerUsuarioActual();
-        Usuario otro = usuarioRepository.findByEmail(email.trim().toLowerCase(Locale.ROOT)).orElse(null);
-        if (otro == null || !otro.isEmailVerificado() || actual.getId().equals(otro.getId())) {
-            // Respuesta neutra: no permite consultar si un correo está registrado.
+
+        Usuario otro = usuarioRepository
+                .findByEmail(email.trim().toLowerCase(Locale.ROOT))
+                .orElse(null);
+
+        if (otro == null || !otro.isEmailVerificado()
+                || actual.getId().equals(otro.getId())) {
             return;
         }
+
         Long a = Math.min(actual.getId(), otro.getId());
         Long b = Math.max(actual.getId(), otro.getId());
-        Amistad amistad = amistadRepository.findByUsuarioAIdAndUsuarioBId(a, b).orElse(null);
+
+        Amistad amistad = amistadRepository
+                .findByUsuarioAIdAndUsuarioBId(a, b)
+                .orElse(null);
+
+        if (amistad != null) {
+            amistad = bloquear(amistad.getId(), actual.getId());
+
+            if ("ACEPTADA".equals(amistad.getEstado())
+                    || "PENDIENTE".equals(amistad.getEstado())) {
+                return;
+            }
+
+            // Permitir recuperar una amistad anterior sin esperar 24 horas.
+            boolean amistadAnterior = "REVOCADA".equals(amistad.getEstado())
+                    && amistad.getPersonaAId() != null
+                    && amistad.getPersonaBId() != null;
+
+            // Mantener la protección antispam para solicitudes
+            // rechazadas o canceladas.
+            if (!amistadAnterior && Instant.now().isBefore(
+                    amistad.getSolicitada().plusSeconds(86400))) {
+                return;
+            }
+        }
+
+        if (amistadRepository.countBySolicitanteIdAndSolicitadaAfter(
+                actual.getId(), Instant.now().minusSeconds(86400)) >= 10) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Has alcanzado el límite diario de solicitudes");
+        }
+
         if (amistad == null) {
             amistad = new Amistad(a, b, actual.getId());
         } else {
-            amistad = bloquear(amistad.getId(), actual.getId());
-            if ("ACEPTADA".equals(amistad.getEstado()) || "PENDIENTE".equals(amistad.getEstado())
-                    || Instant.now().isBefore(amistad.getSolicitada().plusSeconds(86400))) {
-                return;
-            }
             amistad.solicitar(actual.getId());
         }
-        if (amistadRepository.countBySolicitanteIdAndSolicitadaAfter(actual.getId(), Instant.now().minusSeconds(86400)) >= 10) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Has alcanzado el límite diario de solicitudes");
-        }
+
         amistadRepository.saveAndFlush(amistad);
         correoService.enviarAmistad(otro.getEmail(), actual.getNombre());
     }
@@ -228,15 +258,33 @@ public class AmistadService {
     public void cancelar(Long id) {
         Long actual = usuarioService.obtenerUsuarioActualId();
         Amistad amistad = bloquear(id, actual);
-        // Los contactos y las deudas históricas no se eliminan al dejar de ser amigos.
-        for (com.debio.model.Deuda deuda : deudaRepository.findAllByAmistadId(id)) {
+
+        boolean aceptada = "ACEPTADA".equals(amistad.getEstado());
+
+        if (!aceptada && !"PENDIENTE".equals(amistad.getEstado())) {
+            return;
+        }
+
+        // Conservar los contactos y las deudas históricas.
+        for (Deuda deuda : deudaRepository.findAllByAmistadId(id)) {
             if ("PENDIENTE".equals(deuda.getEstadoCompartida())) {
-                if (deuda.isImportadaDeLocal()) deuda.volverAPrivada();
-                else deuda.setEstadoCompartida("RECHAZADA");
+                if (deuda.isImportadaDeLocal()) {
+                    deuda.volverAPrivada();
+                } else {
+                    deuda.setEstadoCompartida("RECHAZADA");
+                }
+
                 deudaRepository.save(deuda);
             }
         }
-        amistad.setEstado("REVOCADA");
+
+        // Diferenciar una amistad eliminada de una solicitud cancelada.
+        if (aceptada) {
+            amistad.setEstado("REVOCADA");
+        } else {
+            amistad.setEstado("CANCELADA");
+        }
+
         amistadRepository.save(amistad);
     }
 

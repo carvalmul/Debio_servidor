@@ -2195,4 +2195,128 @@ class DebioApplicationTests {
         comprobarEstadoDeuda(deuda, "20", "5", "15", false);
     }
 
+    @Test
+    void volverAAgregarAmigoConservaContactosDeudasYPagos() throws Exception {
+        SesionPrueba segunda = crearSegundoUsuario();
+        Long amistad = solicitarAmistad(segunda);
+
+        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad))
+                .andExpect(status().isNoContent());
+
+        Long contactoA = contactoAmigo(sesionActual);
+        Long contactoB = contactoAmigo(segunda);
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+
+        // Crear una deuda compartida y registrar un pago parcial.
+        Long deuda = crearDeuda(contactoA, propia, "40");
+
+        peticionComo(segunda, post("/deudas/{id}/aceptar", deuda))
+                .andExpect(status().isOk());
+
+        registrarPago(deuda, "15");
+
+        // Eliminar la amistad.
+        peticion(delete("/amistades/{id}", amistad))
+                .andExpect(status().isNoContent());
+
+        // Volver a solicitar la amistad inmediatamente.
+        peticion(post("/amistades")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + EMAIL_B + "\"}"))
+                .andExpect(status().isNoContent());
+
+        // Comprobar que el amigo recibe la nueva solicitud.
+        peticionComo(segunda, get("/amistades"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(amistad.intValue()))
+                .andExpect(jsonPath("$[0].estado").value("PENDIENTE"))
+                .andExpect(jsonPath("$[0].direccion").value("RECIBIDA"));
+
+        // Comprobar que se han enviado los dos avisos de amistad.
+        verify(correoService, org.mockito.Mockito.times(2))
+                .enviarAmistad(EMAIL_B, "Usuario A");
+
+        // El solicitante no puede aceptar su propia solicitud.
+        peticion(post("/amistades/{id}/aceptar", amistad))
+                .andExpect(status().isConflict());
+
+        // El destinatario acepta nuevamente.
+        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad))
+                .andExpect(status().isNoContent());
+
+        // Comprobar que se conservan los contactos originales.
+        assertEquals(contactoA, contactoAmigo(sesionActual));
+        assertEquals(contactoB, contactoAmigo(segunda));
+
+        peticion(get("/personas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        peticionComo(segunda, get("/personas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        // Comprobar que se mantienen la deuda y el pago.
+        comprobarEstadoDeuda(deuda, "40", "15", "25", false);
+
+        peticionComo(segunda, get("/deudas/{id}", deuda))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.importePendiente").value(25));
+
+        // Comprobar que no existen registros duplicados.
+        assertEquals(1, deudaRepository.count());
+        assertEquals(1, pagoRepository.count());
+   }
+
+   @Test
+   void cancelarNuevaSolicitudDeAntiguoAmigoMantieneEsperaAntispam()
+                throws Exception {
+
+        SesionPrueba segunda = crearSegundoUsuario();
+        Long amistad = solicitarAmistad(segunda);
+
+        // Aceptar la amistad inicial.
+        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad))
+                .andExpect(status().isNoContent());
+
+        // Eliminar la amistad desde la segunda cuenta.
+        peticionComo(segunda, delete("/amistades/{id}", amistad))
+                .andExpect(status().isNoContent());
+
+        // Volver a solicitar la amistad.
+        peticionComo(segunda, post("/amistades")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + EMAIL_A + "\"}"))
+                .andExpect(status().isNoContent());
+
+        // Comprobar que la nueva solicitud está pendiente.
+        peticion(get("/amistades"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].estado").value("PENDIENTE"))
+                .andExpect(jsonPath("$[0].direccion").value("RECIBIDA"));
+
+        // Cancelar la nueva solicitud.
+        peticion(delete("/amistades/{id}", amistad))
+                .andExpect(status().isNoContent());
+
+        // Repetir DELETE no debe cambiar el estado a REVOCADA.
+        peticion(delete("/amistades/{id}", amistad))
+                .andExpect(status().isNoContent());
+
+        // Intentar enviar otra solicitud antes de que pasen 24 horas.
+        peticionComo(segunda, post("/amistades")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + EMAIL_A + "\"}"))
+                .andExpect(status().isNoContent());
+
+        // La solicitud debe seguir cancelada.
+        peticion(get("/amistades"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].estado").value("CANCELADA"));
+
+        // No debe enviarse otro correo.
+        verify(correoService).enviarAmistad(EMAIL_A, "Usuario B");
+   }
+
 }
