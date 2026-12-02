@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.debio.dto.RegistroUsuarioDTO;
+import com.debio.dto.CorreoDTO;
+import com.debio.dto.VerificarCorreoDTO;
+import com.debio.dto.RestablecerPasswordDTO;
 import com.debio.model.Usuario;
 import com.debio.service.UsuarioService;
 
@@ -36,7 +39,7 @@ public class AuthController {
         usuarioService.registrarUsuario(datos);
 
         return Map.of(
-                "mensaje", "Usuario registrado correctamente"
+                "mensaje", "Cuenta creada. Verifica tu correo"
         );
     }
 
@@ -64,5 +67,30 @@ public class AuthController {
                 "token", csrfToken.getToken(),
                 "headerName", csrfToken.getHeaderName()
         );
+    }
+
+
+    @PostMapping("/verificar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verificar(@Valid @RequestBody VerificarCorreoDTO datos) {
+        usuarioService.verificarCorreo(datos.getEmail(), datos.getCodigo());
+    }
+
+    @PostMapping("/reenviar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reenviar(@Valid @RequestBody CorreoDTO datos) {
+        usuarioService.reenviarVerificacion(datos.getEmail());
+    }
+
+    @PostMapping("/recuperar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void recuperar(@Valid @RequestBody CorreoDTO datos) {
+        usuarioService.solicitarRecuperacion(datos.getEmail());
+    }
+
+    @PostMapping("/restablecer")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void restablecer(@Valid @RequestBody RestablecerPasswordDTO datos) {
+        usuarioService.restablecerPassword(datos);
     }
 }

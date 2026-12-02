@@ -14,6 +14,11 @@ public class Persona {
 
     private String nombre;
     private Long usuarioId;
+    // Relación opcional del contacto local con una amistad, sin fusionar personas.
+    private Long amistadLocalId;
+
+    public Long getAmistadLocalId() { return amistadLocalId; }
+    public void setAmistadLocalId(Long id) { amistadLocalId = id; }
 
     public Persona() {
     }

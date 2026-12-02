@@ -70,4 +70,11 @@ public class Pago {
     public void setDeudaId(Long deudaId) {
         this.deudaId = deudaId;
     }
+
+    private String tipo;
+    private String compensacionId;
+    public String getTipo() { return tipo == null ? "PAGO" : tipo; }
+    public void setTipo(String tipo) { this.tipo = tipo; }
+    public String getCompensacionId() { return compensacionId; }
+    public void setCompensacionId(String id) { this.compensacionId = id; }
 }

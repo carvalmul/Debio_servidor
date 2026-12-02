@@ -103,4 +103,56 @@ public class Deuda {
     public void setPagada(boolean pagada) {
         this.pagada = pagada;
     }
+
+    // Nulos en deudas locales y antiguas: no se comparten sin consentimiento.
+    private Long amistadId;
+    private Long usuarioDeudorId;
+    private Long usuarioAcreedorId;
+    private String estadoCompartida;
+    // Nullable for existing PostgreSQL rows. Only set for proposals from private debts.
+    private Boolean importadaDeLocal;
+    private Long revisionPropuesta;
+    private Long solicitanteCambioId;
+    private String tipoCambio;
+    private String conceptoPropuesto;
+    @Column(precision = 19, scale = 2)
+    private BigDecimal importePropuesto;
+    public Long getSolicitanteCambioId() { return solicitanteCambioId; }
+    public String getTipoCambio() { return tipoCambio; }
+    public String getConceptoPropuesto() { return conceptoPropuesto; }
+    public BigDecimal getImportePropuesto() { return importePropuesto; }
+    public void solicitarCambio(Long usuario, String tipo, String concepto, BigDecimal importe) {
+        solicitanteCambioId = usuario;
+        tipoCambio = tipo;
+        conceptoPropuesto = concepto;
+        importePropuesto = importe;
+        avanzarRevisionPropuesta();
+    }
+    public void limpiarCambio() {
+        solicitanteCambioId = null;
+        tipoCambio = null;
+        conceptoPropuesto = null;
+        importePropuesto = null;
+        avanzarRevisionPropuesta();
+    }
+    public Long getRevisionPropuesta() { return revisionPropuesta; }
+    public void avanzarRevisionPropuesta() { revisionPropuesta = revisionPropuesta == null ? 1L : revisionPropuesta + 1; }
+    public boolean isImportadaDeLocal() { return Boolean.TRUE.equals(importadaDeLocal); }
+    public void setImportadaDeLocal(Boolean valor) { importadaDeLocal = valor; }
+    public void volverAPrivada() {
+        amistadId = null;
+        usuarioDeudorId = null;
+        usuarioAcreedorId = null;
+        estadoCompartida = null;
+        importadaDeLocal = null;
+        avanzarRevisionPropuesta();
+    }
+    public Long getAmistadId() { return amistadId; }
+    public void setAmistadId(Long amistadId) { this.amistadId = amistadId; }
+    public Long getUsuarioDeudorId() { return usuarioDeudorId; }
+    public void setUsuarioDeudorId(Long id) { this.usuarioDeudorId = id; }
+    public Long getUsuarioAcreedorId() { return usuarioAcreedorId; }
+    public void setUsuarioAcreedorId(Long id) { this.usuarioAcreedorId = id; }
+    public String getEstadoCompartida() { return estadoCompartida; }
+    public void setEstadoCompartida(String estado) { this.estadoCompartida = estado; }
 }

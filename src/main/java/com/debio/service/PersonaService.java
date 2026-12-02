@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -13,6 +14,7 @@ import com.debio.model.Persona;
 import com.debio.model.Usuario;
 import com.debio.repository.PersonaRepository;
 import com.debio.repository.DeudaRepository;
+import com.debio.repository.VinculacionRepository;
 
 @Service
 public class PersonaService {
@@ -20,15 +22,20 @@ public class PersonaService {
     private final PersonaRepository personaRepository;
     private final DeudaRepository deudaRepository;
     private final UsuarioService usuarioService;
+    private final AmistadService amistadService;
+    private final VinculacionRepository vinculacionRepository;
 
     public PersonaService(
             PersonaRepository personaRepository,
             DeudaRepository deudaRepository,
-            UsuarioService usuarioService) {
+            UsuarioService usuarioService,
+            VinculacionRepository vinculacionRepository, AmistadService amistadService) {
 
         this.personaRepository = personaRepository;
         this.deudaRepository = deudaRepository;
         this.usuarioService = usuarioService;
+        this.vinculacionRepository = vinculacionRepository;
+        this.amistadService = amistadService;
     }
 
     public PersonaDTO crearPersona(CrearPersonaDTO personaDTO) {
@@ -75,10 +82,11 @@ public class PersonaService {
         return null;
     }
 
+    @Transactional
     public PersonaDTO actualizarPersona(
             Long id, CrearPersonaDTO personaDTO) {
 
-        Long usuarioId = usuarioService.obtenerUsuarioActualId();
+        Long usuarioId = usuarioService.bloquearUsuarioActual().getId();
 
         Persona persona = personaRepository
                 .findByIdAndUsuarioId(id, usuarioId)
@@ -97,9 +105,10 @@ public class PersonaService {
         return null;
     }
 
+    @Transactional
     public PersonaDTO eliminarPersona(Long id) {
 
-        Usuario usuario = usuarioService.obtenerUsuarioActual();
+        Usuario usuario = usuarioService.bloquearUsuarioActual();
 
         Persona persona = personaRepository
                 .findByIdAndUsuarioId(id, usuario.getId())
@@ -117,6 +126,10 @@ public class PersonaService {
             );
         }
 
+        if (amistadService.buscarPorPersona(id) != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este contacto está asociado a una amistad; conserva su historial");
+        }
+
         if (deudaRepository
                 .existsByPersonaDeudoraIdOrPersonaAcreedoraId(id, id)) {
 
@@ -128,6 +141,7 @@ public class PersonaService {
 
         PersonaDTO personaEliminada = convertirADTO(persona);
 
+        vinculacionRepository.deleteByPropietarioIdAndPersonaId(usuario.getId(), id);
         personaRepository.deleteById(id);
 
         return personaEliminada;
@@ -135,9 +149,9 @@ public class PersonaService {
 
     private PersonaDTO convertirADTO(Persona persona) {
 
-        return new PersonaDTO(
-                persona.getId(),
-                persona.getNombre()
-        );
+        PersonaDTO dto = new PersonaDTO(persona.getId(), persona.getNombre());
+        dto.setAmistadLocalId(persona.getAmistadLocalId());
+        dto.setTieneDeudas(deudaRepository.existsByPersonaDeudoraIdOrPersonaAcreedoraId(persona.getId(), persona.getId()));
+        return dto;
     }
 }

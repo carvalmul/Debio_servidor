@@ -24,6 +24,9 @@ public class Usuario {
 
     private Long personaPropiaId;
 
+    @Column(length = 36)
+    private String versionSesion;
+
     public Usuario() {
     }
 
@@ -71,5 +74,26 @@ public class Usuario {
 
     public void setPersonaPropiaId(Long personaPropiaId) {
         this.personaPropiaId = personaPropiaId;
+    }
+    public String getVersionSesion() {
+        return versionSesion;
+    }
+
+    public void setVersionSesion(String versionSesion) {
+        this.versionSesion = versionSesion;
+    }
+
+    public String claveSesion() {
+        return "SESSION_" + id + "_" +
+                (versionSesion == null ? "inicial" : versionSesion);
+    }
+
+    private Boolean emailVerificado;
+    public boolean isEmailVerificado() {
+        return Boolean.TRUE.equals(emailVerificado);
+    }
+
+    public void setEmailVerificado(boolean emailVerificado) {
+        this.emailVerificado = emailVerificado;
     }
 }
