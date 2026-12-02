@@ -264,7 +264,7 @@ class DebioApplicationTests {
     private Long crearDeuda(String importe) throws Exception {
 
         Long deudorId = crearPersona("Alejandro");
-        Long acreedorId = crearPersona("María");
+        Long acreedorId = usuario(EMAIL_A).getPersonaPropiaId();
 
         return crearDeuda(deudorId, acreedorId, importe);
     }
@@ -465,10 +465,12 @@ class DebioApplicationTests {
     @Test
     void rechazarEliminacionDePersonaConDeuda() throws Exception {
 
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
         Long deudor = crearPersona("Alejandro");
         Long acreedor = crearPersona("María");
 
-        crearDeuda(deudor, acreedor, "100.00");
+        crearDeuda(deudor, propia, "100.00");
+        crearDeuda(propia, acreedor, "50.00");
 
         peticion(delete("/personas/{id}", deudor))
                 .andExpect(status().isConflict());
@@ -511,7 +513,7 @@ class DebioApplicationTests {
     @Test
     void rechazarDeudaConPersonaInexistente() throws Exception {
 
-        Long deudor = crearPersona("Alejandro");
+        Long deudor = usuario(EMAIL_A).getPersonaPropiaId();
 
         peticion(post("/deudas")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -544,7 +546,7 @@ class DebioApplicationTests {
     void rechazarDeudaConConceptoVacio() throws Exception {
 
         Long deudor = crearPersona("Alejandro");
-        Long acreedor = crearPersona("María");
+        Long acreedor = usuario(EMAIL_A).getPersonaPropiaId();
 
         peticion(post("/deudas")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -558,7 +560,7 @@ class DebioApplicationTests {
     void actualizarDeudaCorrectamente() throws Exception {
 
         Long deudor = crearPersona("Alejandro");
-        Long acreedor = crearPersona("María");
+        Long acreedor = usuario(EMAIL_A).getPersonaPropiaId();
 
         Long deudaId = crearDeuda(deudor, acreedor, "100.00");
 
@@ -596,7 +598,7 @@ class DebioApplicationTests {
     void rechazarDeudasConImportesInvalidos() throws Exception {
 
         Long deudor = crearPersona("Alejandro");
-        Long acreedor = crearPersona("María");
+        Long acreedor = usuario(EMAIL_A).getPersonaPropiaId();
 
         String[] importesInvalidos = {
                 "0",
@@ -945,7 +947,7 @@ class DebioApplicationTests {
             throws Exception {
 
         Long deudor = crearPersona("Alejandro");
-        Long acreedor = crearPersona("María");
+        Long acreedor = usuario(EMAIL_A).getPersonaPropiaId();
 
         Long deudaId = crearDeuda(deudor, acreedor, "100.00");
 
@@ -970,7 +972,7 @@ class DebioApplicationTests {
             throws Exception {
 
         Long deudor = crearPersona("Alejandro");
-        Long acreedor = crearPersona("María");
+        Long acreedor = usuario(EMAIL_A).getPersonaPropiaId();
 
         Long deudaId = crearDeuda(deudor, acreedor, "100.00");
 
@@ -994,7 +996,7 @@ class DebioApplicationTests {
     void reabrirDeudaAlAumentarImporte() throws Exception {
 
         Long deudor = crearPersona("Alejandro");
-        Long acreedor = crearPersona("María");
+        Long acreedor = usuario(EMAIL_A).getPersonaPropiaId();
 
         Long deudaId = crearDeuda(deudor, acreedor, "100.00");
 
@@ -1022,7 +1024,7 @@ class DebioApplicationTests {
     void calcularSaldosCorrectamente() throws Exception {
 
         Long alejandro = crearPersona("Alejandro");
-        Long maria = crearPersona("María");
+        Long maria = usuario(EMAIL_A).getPersonaPropiaId();
 
         Long deuda1 = crearDeuda(
                 alejandro, maria, "100.35");
@@ -1033,11 +1035,11 @@ class DebioApplicationTests {
 
         comprobarSaldo(
                 "/deudas/total-que-debo",
-                alejandro, "70.20");
+                alejandro, "50.10");
 
         comprobarSaldo(
                 "/deudas/total-que-me-deben",
-                alejandro, "20.10");
+                alejandro, "0");
 
         comprobarSaldo(
                 "/deudas/saldo-neto",
@@ -1052,7 +1054,7 @@ class DebioApplicationTests {
     void excluirDeudasPagadasDeLosSaldos() throws Exception {
 
         Long alejandro = crearPersona("Alejandro");
-        Long maria = crearPersona("María");
+        Long maria = usuario(EMAIL_A).getPersonaPropiaId();
 
         Long deudaId = crearDeuda(
                 alejandro, maria, "100.00");
@@ -1608,8 +1610,8 @@ class DebioApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(cuerpoDeuda(contactoB, propiaB, "Deuda B", "500"))));
 
-        comprobarSaldo("/deudas/total-que-debo", propiaA, "70");
-        comprobarSaldo("/deudas/total-que-me-deben", propiaA, "20");
+        comprobarSaldo("/deudas/total-que-debo", propiaA, "50");
+        comprobarSaldo("/deudas/total-que-me-deben", propiaA, "0");
         comprobarSaldo("/deudas/saldo-neto", propiaA, "-50");
         String saldoB = peticionComo(segunda, get("/deudas/saldo-neto")
                 .param("personaId", propiaB.toString()))
@@ -1923,6 +1925,60 @@ class DebioApplicationTests {
     }
 
     @Test
+    void volverAAgregarAmigoConservaContactosDeudasYPagos() throws Exception {
+        SesionPrueba segunda = crearSegundoUsuario();
+        Long amistad = solicitarAmistad(segunda);
+        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad)).andExpect(status().isNoContent());
+        Long contactoA = contactoAmigo(sesionActual);
+        Long contactoB = contactoAmigo(segunda);
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+        Long deuda = crearDeuda(contactoA, propia, "40");
+        peticionComo(segunda, post("/deudas/{id}/aceptar", deuda)).andExpect(status().isOk());
+        registrarPago(deuda, "15");
+        peticion(delete("/amistades/{id}", amistad)).andExpect(status().isNoContent());
+        peticion(post("/amistades").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + EMAIL_B + "\"}")).andExpect(status().isNoContent());
+        peticionComo(segunda, get("/amistades")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(amistad.intValue()))
+                .andExpect(jsonPath("$[0].estado").value("PENDIENTE"))
+                .andExpect(jsonPath("$[0].direccion").value("RECIBIDA"));
+        verify(correoService, org.mockito.Mockito.times(2)).enviarAmistad(EMAIL_B, "Usuario A");
+        peticion(post("/amistades/{id}/aceptar", amistad)).andExpect(status().isConflict());
+        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad)).andExpect(status().isNoContent());
+        assertEquals(contactoA, contactoAmigo(sesionActual));
+        assertEquals(contactoB, contactoAmigo(segunda));
+        peticion(get("/personas")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        peticionComo(segunda, get("/personas")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        comprobarEstadoDeuda(deuda, "40", "15", "25", false);
+        peticionComo(segunda, get("/deudas/{id}", deuda)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.importePendiente").value(25));
+        assertEquals(1, deudaRepository.count());
+        assertEquals(1, pagoRepository.count());
+    }
+
+    @Test
+    void cancelarNuevaSolicitudDeAntiguoAmigoMantieneEsperaAntispam() throws Exception {
+        SesionPrueba segunda = crearSegundoUsuario();
+        Long amistad = solicitarAmistad(segunda);
+        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad)).andExpect(status().isNoContent());
+        peticionComo(segunda, delete("/amistades/{id}", amistad)).andExpect(status().isNoContent());
+        peticionComo(segunda, post("/amistades").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + EMAIL_A + "\"}")).andExpect(status().isNoContent());
+        peticion(get("/amistades")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].estado").value("PENDIENTE"))
+                .andExpect(jsonPath("$[0].direccion").value("RECIBIDA"));
+        peticion(delete("/amistades/{id}", amistad)).andExpect(status().isNoContent());
+        // Repetir DELETE no convierte una invitación cancelada en una amistad revocada.
+        peticion(delete("/amistades/{id}", amistad)).andExpect(status().isNoContent());
+        peticionComo(segunda, post("/amistades").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + EMAIL_A + "\"}")).andExpect(status().isNoContent());
+        peticion(get("/amistades")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].estado").value("CANCELADA"));
+        verify(correoService).enviarAmistad(EMAIL_A, "Usuario B");
+    }
+
+    @Test
     void registroExigeCodigoYNoPermiteReutilizarlo() throws Exception {
         SesionPrueba anonima = obtenerCsrf(null);
         peticionComo(anonima, post("/auth/registro").contentType(MediaType.APPLICATION_JSON)
@@ -2195,128 +2251,135 @@ class DebioApplicationTests {
         comprobarEstadoDeuda(deuda, "20", "5", "15", false);
     }
 
+
     @Test
-    void volverAAgregarAmigoConservaContactosDeudasYPagos() throws Exception {
-        SesionPrueba segunda = crearSegundoUsuario();
-        Long amistad = solicitarAmistad(segunda);
+    void rechazarDeudaEntreDosContactosLocales() throws Exception {
+        Long maria = crearPersona("María");
+        Long gabriel = crearPersona("Gabriel");
+        peticion(post("/deudas").contentType(MediaType.APPLICATION_JSON)
+                .content(cuerpoDeuda(maria, gabriel, "Entre terceros", "40")))
+                .andExpect(status().isBadRequest());
+        assertEquals(0, deudaRepository.count());
+    }
 
-        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad))
-                .andExpect(status().isNoContent());
-
-        Long contactoA = contactoAmigo(sesionActual);
-        Long contactoB = contactoAmigo(segunda);
+    @Test
+    void permitirDeudasPropiasEnAmbosSentidos() throws Exception {
         Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+        Long maria = crearPersona("María");
+        crearDeuda(propia, maria, "30");
+        crearDeuda(maria, propia, "50");
+        comprobarSaldo("/deudas/total-que-debo", propia, "0");
+        comprobarSaldo("/deudas/total-que-me-deben", propia, "20");
+        comprobarSaldo("/deudas/saldo-neto", propia, "20");
+    }
 
-        // Crear una deuda compartida y registrar un pago parcial.
-        Long deuda = crearDeuda(contactoA, propia, "40");
-
-        peticionComo(segunda, post("/deudas/{id}/aceptar", deuda))
-                .andExpect(status().isOk());
-
+    @Test
+    void rechazarEdicionQueEliminaParticipacionPropia() throws Exception {
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+        Long maria = crearPersona("María");
+        Long gabriel = crearPersona("Gabriel");
+        Long deuda = crearDeuda(maria, propia, "40");
         registrarPago(deuda, "15");
-
-        // Eliminar la amistad.
-        peticion(delete("/amistades/{id}", amistad))
-                .andExpect(status().isNoContent());
-
-        // Volver a solicitar la amistad inmediatamente.
-        peticion(post("/amistades")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + EMAIL_B + "\"}"))
-                .andExpect(status().isNoContent());
-
-        // Comprobar que el amigo recibe la nueva solicitud.
-        peticionComo(segunda, get("/amistades"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(amistad.intValue()))
-                .andExpect(jsonPath("$[0].estado").value("PENDIENTE"))
-                .andExpect(jsonPath("$[0].direccion").value("RECIBIDA"));
-
-        // Comprobar que se han enviado los dos avisos de amistad.
-        verify(correoService, org.mockito.Mockito.times(2))
-                .enviarAmistad(EMAIL_B, "Usuario A");
-
-        // El solicitante no puede aceptar su propia solicitud.
-        peticion(post("/amistades/{id}/aceptar", amistad))
-                .andExpect(status().isConflict());
-
-        // El destinatario acepta nuevamente.
-        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad))
-                .andExpect(status().isNoContent());
-
-        // Comprobar que se conservan los contactos originales.
-        assertEquals(contactoA, contactoAmigo(sesionActual));
-        assertEquals(contactoB, contactoAmigo(segunda));
-
-        peticion(get("/personas"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2));
-
-        peticionComo(segunda, get("/personas"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2));
-
-        // Comprobar que se mantienen la deuda y el pago.
+        peticion(put("/deudas/{id}", deuda).contentType(MediaType.APPLICATION_JSON)
+                .content(cuerpoDeuda(maria, gabriel, "Entre terceros", "60")))
+                .andExpect(status().isBadRequest());
         comprobarEstadoDeuda(deuda, "40", "15", "25", false);
+        peticion(get("/deudas/{id}", deuda)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.personaAcreedoraId").value(propia.intValue()));
+    }
 
-        peticionComo(segunda, get("/deudas/{id}", deuda))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.importePendiente").value(25));
+    @Test
+    void rechazarRepartoConPagadorDistintoDelUsuario() throws Exception {
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+        Long maria = crearPersona("María");
+        Long gabriel = crearPersona("Gabriel");
+        peticion(post("/deudas/dividir").contentType(MediaType.APPLICATION_JSON)
+                .content(cuerpoReparto(maria, "60", propia, gabriel)))
+                .andExpect(status().isBadRequest());
+        assertEquals(0, deudaRepository.count());
+    }
 
-        // Comprobar que no existen registros duplicados.
-        assertEquals(1, deudaRepository.count());
-        assertEquals(1, pagoRepository.count());
-   }
+    @Test
+    void compensarDeudasLocalesConPagosPreviosSinDuplicarMovimientos() throws Exception {
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+        Long maria = crearPersona("María");
+        Long deuda = crearDeuda(maria, propia, "40");
+        registrarPago(deuda, "15");
+        Long opuesta = crearDeuda(propia, maria, "12");
+        comprobarEstadoDeuda(deuda, "40", "27", "13", false);
+        comprobarEstadoDeuda(opuesta, "12", "12", "0", true);
+        peticion(get("/deudas/{id}/pagos", opuesta)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].tipo").value("COMPENSACION"));
+        peticion(post("/deudas/compensar")).andExpect(status().isNoContent());
+        peticion(post("/deudas/compensar")).andExpect(status().isNoContent());
+        assertEquals(3, pagoRepository.count());
+        assertEquals(pagoRepository.findByDeudaId(opuesta).get(0).getCompensacionId(),
+                pagoRepository.findByDeudaId(deuda).stream().filter(p -> "COMPENSACION".equals(p.getTipo())).findFirst().orElseThrow().getCompensacionId());
+        peticion(delete("/deudas/{id}", deuda)).andExpect(status().isConflict());
+        comprobarSaldo("/deudas/total-que-debo", propia, "0");
+        comprobarSaldo("/deudas/total-que-me-deben", propia, "13");
+    }
 
-   @Test
-   void cancelarNuevaSolicitudDeAntiguoAmigoMantieneEsperaAntispam()
-                throws Exception {
+    @Test
+    void noCompensarEntreContactosDiferentes() throws Exception {
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+        Long maria = crearPersona("María");
+        Long gabriel = crearPersona("Gabriel");
+        Long a = crearDeuda(maria, propia, "13");
+        Long b = crearDeuda(propia, gabriel, "12");
+        peticion(post("/deudas/compensar")).andExpect(status().isNoContent());
+        comprobarEstadoDeuda(a, "13", "0", "13", false);
+        comprobarEstadoDeuda(b, "12", "0", "12", false);
+        assertEquals(0, pagoRepository.count());
+    }
 
+    @Test
+    void reconciliarDeudasLocalesAnterioresYConservarSaldos() throws Exception {
+        Long propietario = usuario(EMAIL_A).getId();
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+        Long maria = crearPersona("María");
+        com.debio.model.Deuda a = new com.debio.model.Deuda(propia, maria, "Anterior A", new java.math.BigDecimal("12"));
+        com.debio.model.Deuda b = new com.debio.model.Deuda(maria, propia, "Anterior B", new java.math.BigDecimal("13"));
+        a.setUsuarioId(propietario); b.setUsuarioId(propietario);
+        deudaRepository.saveAndFlush(a); deudaRepository.saveAndFlush(b);
+        peticion(post("/deudas/compensar")).andExpect(status().isNoContent());
+        comprobarEstadoDeuda(a.getId(), "12", "12", "0", true);
+        comprobarEstadoDeuda(b.getId(), "13", "12", "1", false);
+        comprobarSaldo("/deudas/saldo-neto", propia, "1");
+    }
+
+    @Test
+    void compensarDeudaLocalAlReabrirPago() throws Exception {
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+        Long maria = crearPersona("María");
+        Long deuda = crearDeuda(maria, propia, "20");
+        Long pago = registrarPago(deuda, "20");
+        Long opuesta = crearDeuda(propia, maria, "12");
+        peticion(delete("/deudas/{deudaId}/pagos/{pagoId}", deuda, pago)).andExpect(status().isOk());
+        comprobarEstadoDeuda(deuda, "20", "12", "8", false);
+        comprobarEstadoDeuda(opuesta, "12", "12", "0", true);
+    }
+
+    @Test
+    void compensarDeudasCreadasPorDosAmigosSoloTrasAceptar() throws Exception {
         SesionPrueba segunda = crearSegundoUsuario();
         Long amistad = solicitarAmistad(segunda);
-
-        // Aceptar la amistad inicial.
-        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad))
-                .andExpect(status().isNoContent());
-
-        // Eliminar la amistad desde la segunda cuenta.
-        peticionComo(segunda, delete("/amistades/{id}", amistad))
-                .andExpect(status().isNoContent());
-
-        // Volver a solicitar la amistad.
-        peticionComo(segunda, post("/amistades")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + EMAIL_A + "\"}"))
-                .andExpect(status().isNoContent());
-
-        // Comprobar que la nueva solicitud está pendiente.
-        peticion(get("/amistades"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].estado").value("PENDIENTE"))
-                .andExpect(jsonPath("$[0].direccion").value("RECIBIDA"));
-
-        // Cancelar la nueva solicitud.
-        peticion(delete("/amistades/{id}", amistad))
-                .andExpect(status().isNoContent());
-
-        // Repetir DELETE no debe cambiar el estado a REVOCADA.
-        peticion(delete("/amistades/{id}", amistad))
-                .andExpect(status().isNoContent());
-
-        // Intentar enviar otra solicitud antes de que pasen 24 horas.
-        peticionComo(segunda, post("/amistades")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + EMAIL_A + "\"}"))
-                .andExpect(status().isNoContent());
-
-        // La solicitud debe seguir cancelada.
-        peticion(get("/amistades"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].estado").value("CANCELADA"));
-
-        // No debe enviarse otro correo.
-        verify(correoService).enviarAmistad(EMAIL_A, "Usuario B");
-   }
-
+        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad)).andExpect(status().isNoContent());
+        Long propiaA = usuario(EMAIL_A).getPersonaPropiaId();
+        Long propiaB = usuario(EMAIL_B).getPersonaPropiaId();
+        Long deuda12 = crearDeuda(propiaA, contactoAmigo(sesionActual), "12");
+        peticionComo(segunda, post("/deudas/{id}/aceptar", deuda12)).andExpect(status().isOk());
+        Long deuda13 = idRespuesta(peticionComo(segunda, post("/deudas").contentType(MediaType.APPLICATION_JSON)
+                .content(cuerpoDeuda(propiaB, contactoAmigo(segunda), "Otra dirección", "13"))));
+        peticion(post("/deudas/compensar")).andExpect(status().isNoContent());
+        comprobarEstadoDeuda(deuda12, "12", "0", "12", false);
+        assertEquals(0, pagoRepository.count());
+        peticion(post("/deudas/{id}/aceptar", deuda13)).andExpect(status().isOk());
+        comprobarEstadoDeuda(deuda12, "12", "12", "0", true);
+        comprobarEstadoDeuda(deuda13, "13", "12", "1", false);
+        comprobarSaldo("/deudas/total-que-debo", propiaA, "0");
+        comprobarSaldo("/deudas/total-que-me-deben", propiaA, "1");
+        peticionComo(segunda, post("/deudas/compensar")).andExpect(status().isNoContent());
+        assertEquals(2, pagoRepository.count());
+    }
 }

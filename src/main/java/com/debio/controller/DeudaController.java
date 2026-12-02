@@ -121,6 +121,12 @@ public class DeudaController {
         return deudaService.calcularSaldoNeto(personaId);
     }
 
+    @PostMapping("/deudas/compensar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void compensarPendientes() {
+        deudaService.compensarPendientes();
+    }
+
     // DIVIDIR UN GASTO ENTRE VARIAS PERSONAS
 
     @PostMapping("/deudas/dividir")
