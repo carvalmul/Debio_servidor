@@ -179,7 +179,8 @@ public class PagoService {
                 totalPagado.compareTo(deuda.getImporte()) >= 0
         );
 
-        deudaRepository.save(deuda);
+        deudaRepository.saveAndFlush(deuda);
+        if (deuda.getAmistadId() == null) deudaService.compensarPrivadasActuales();
     }
 
     private Deuda obtenerDeudaPropia(Long deudaId) {

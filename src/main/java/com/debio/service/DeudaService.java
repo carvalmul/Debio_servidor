@@ -84,6 +84,7 @@ public class DeudaService {
         Persona deudor = validarPersonaExiste(datos.getPersonaDeudoraId(), usuario.getId());
         Persona acreedor = validarPersonaExiste(datos.getPersonaAcreedoraId(), usuario.getId());
         validarPersonasDistintas(deudor, acreedor);
+        validarParticipacionPropia(usuario, deudor, acreedor);
         Deuda deuda = new Deuda(deudor.getId(), acreedor.getId(), datos.getConcepto(), datos.getImporte());
         deuda.setUsuarioId(usuario.getId());
 
@@ -107,7 +108,9 @@ public class DeudaService {
             deuda.setEstadoCompartida("PENDIENTE");
             avisarPropuesta(amistadService.buscarUsuario(otro).getEmail(), usuario.getNombre());
         }
-        return convertirADTO(deudaRepository.save(deuda), usuario);
+        deudaRepository.saveAndFlush(deuda);
+        if (deuda.getAmistadId() == null) compensarPrivadas(usuario);
+        return convertirADTO(deuda, usuario);
     }
 
     @Transactional
@@ -139,9 +142,14 @@ public class DeudaService {
         Persona deudor = validarPersonaExiste(datos.getPersonaDeudoraId(), usuario.getId());
         Persona acreedor = validarPersonaExiste(datos.getPersonaAcreedoraId(), usuario.getId());
         validarPersonasDistintas(deudor, acreedor);
+        validarParticipacionPropia(usuario, deudor, acreedor);
         if ((!deudor.getId().equals(deuda.getPersonaDeudoraId()) && amistadService.buscarPorPersona(deudor.getId()) != null)
                 || (!acreedor.getId().equals(deuda.getPersonaAcreedoraId()) && amistadService.buscarPorPersona(acreedor.getId()) != null)) {
             throw error(HttpStatus.CONFLICT, "Crea una nueva deuda compartida con consentimiento de tu amigo");
+        }
+        if (tieneCompensaciones(id) && (!deudor.getId().equals(deuda.getPersonaDeudoraId())
+                || !acreedor.getId().equals(deuda.getPersonaAcreedoraId()))) {
+            throw error(HttpStatus.CONFLICT, "No puedes cambiar los participantes de una deuda compensada");
         }
         BigDecimal totalPagado = totalPagadoInterno(id);
         if (datos.getImporte().compareTo(totalPagado) < 0) {
@@ -152,7 +160,9 @@ public class DeudaService {
         deuda.setConcepto(datos.getConcepto());
         deuda.setImporte(datos.getImporte());
         deuda.setPagada(totalPagado.compareTo(deuda.getImporte()) >= 0);
-        return convertirADTO(deudaRepository.save(deuda), usuario);
+        deudaRepository.saveAndFlush(deuda);
+        if (deuda.getAmistadId() == null) compensarPrivadas(usuario);
+        return convertirADTO(deuda, usuario);
     }
 
     @Transactional
@@ -170,6 +180,9 @@ public class DeudaService {
         if (deuda.isImportadaDeLocal() && "PENDIENTE".equals(deuda.getEstadoCompartida())) {
             deuda.volverAPrivada();
             return convertirADTO(deudaRepository.saveAndFlush(deuda), usuario);
+        }
+        if (tieneCompensaciones(id)) {
+            throw error(HttpStatus.CONFLICT, "No puedes eliminar una deuda con compensaciones");
         }
         DeudaDTO respuesta = convertirADTO(deuda, usuario);
         pagoRepository.deleteByDeudaId(id);
@@ -298,11 +311,58 @@ public class DeudaService {
     private void compensar(Amistad amistad) {
         List<Deuda> aDebe = new ArrayList<>();
         List<Deuda> bDebe = new ArrayList<>();
+        deudaRepository.flush();
         for (Deuda deuda : deudaRepository.findAllByAmistadId(amistad.getId())) {
+            // El bloqueo de amistad ya está adquirido; leer el estado confirmado.
+            entityManager.refresh(deuda);
             if (!"ACEPTADA".equals(deuda.getEstadoCompartida()) || deuda.isPagada()) continue;
             if (amistad.getUsuarioAId().equals(deuda.getUsuarioDeudorId())) aDebe.add(deuda);
             else bDebe.add(deuda);
         }
+        compensarListas(aDebe, bDebe);
+    }
+
+    // Las deudas privadas solo se compensan dentro de la misma cuenta y contacto.
+    // Todas las operaciones privadas de escritura tienen el bloqueo del usuario.
+    private void compensarPrivadas(Usuario usuario) {
+        Long propia = usuario.getPersonaPropiaId();
+        Map<Long, List<Deuda>> debo = new LinkedHashMap<>();
+        Map<Long, List<Deuda>> meDeben = new LinkedHashMap<>();
+        for (Deuda deuda : deudaRepository.findAllByUsuarioId(usuario.getId())) {
+            if (deuda.getAmistadId() != null || deuda.isPagada()) continue;
+            if (propia.equals(deuda.getPersonaDeudoraId())) {
+                debo.computeIfAbsent(deuda.getPersonaAcreedoraId(), k -> new ArrayList<>()).add(deuda);
+            } else if (propia.equals(deuda.getPersonaAcreedoraId())) {
+                meDeben.computeIfAbsent(deuda.getPersonaDeudoraId(), k -> new ArrayList<>()).add(deuda);
+            }
+        }
+        for (Long contacto : debo.keySet()) {
+            if (meDeben.containsKey(contacto)) compensarListas(debo.get(contacto), meDeben.get(contacto));
+        }
+    }
+
+    @Transactional
+    public void compensarPendientes() {
+        Usuario usuario = usuarioService.bloquearUsuarioActual();
+        compensarPrivadas(usuario);
+        // Reconciliar también las deudas compartidas que ya estaban aceptadas.
+        java.util.Set<Long> ids = new java.util.TreeSet<>();
+        for (Deuda deuda : deudaRepository.findAllByUsuarioDeudorIdOrUsuarioAcreedorId(usuario.getId(), usuario.getId())) {
+            if (deuda.getAmistadId() != null) ids.add(deuda.getAmistadId());
+        }
+        for (Long id : ids) compensar(amistadService.bloquear(id, usuario.getId()));
+    }
+
+    @Transactional
+    public void compensarPrivadasActuales() {
+        compensarPrivadas(usuarioService.bloquearUsuarioActual());
+    }
+
+    private boolean tieneCompensaciones(Long id) {
+        return pagoRepository.findByDeudaId(id).stream().anyMatch(p -> "COMPENSACION".equals(p.getTipo()));
+    }
+
+    private void compensarListas(List<Deuda> aDebe, List<Deuda> bDebe) {
         aDebe.sort(Comparator.comparing(Deuda::getId));
         bDebe.sort(Comparator.comparing(Deuda::getId));
         for (Deuda a : aDebe) {
@@ -406,6 +466,13 @@ public class DeudaService {
         }
     }
 
+    private void validarParticipacionPropia(Usuario usuario, Persona deudor, Persona acreedor) {
+        Long propia = usuario.getPersonaPropiaId();
+        if (!propia.equals(deudor.getId()) && !propia.equals(acreedor.getId())) {
+            throw error(HttpStatus.BAD_REQUEST, "Debes participar en la deuda como deudor o acreedor");
+        }
+    }
+
     private DeudaDTO convertirADTO(Deuda deuda, Usuario usuario) {
         Long deudorId = deuda.getPersonaDeudoraId();
         Long acreedorId = deuda.getPersonaAcreedoraId();
@@ -424,6 +491,7 @@ public class DeudaService {
         DeudaDTO dto = new DeudaDTO(deuda.getId(), deudorId, acreedorId, deudor.getNombre(), acreedor.getNombre(),
                 deuda.getConcepto(), deuda.getImporte(), deuda.isPagada(), total, pendiente);
         dto.setCompartida(compartida);
+        if (!compartida && tieneCompensaciones(deuda.getId())) dto.setPuedeEliminar(false);
         if (compartida) {
             dto.setEstado(deuda.getEstadoCompartida());
             dto.setRevisionPropuesta(deuda.getRevisionPropuesta());
@@ -449,7 +517,8 @@ public class DeudaService {
     @Transactional
     public List<DeudaDTO> dividirGasto(DividirGastoDTO datos) {
 
-        Long usuarioId = usuarioService.bloquearUsuarioActual().getId();
+        Usuario usuario = usuarioService.bloquearUsuarioActual();
+        Long usuarioId = usuario.getId();
         List<Long> participantes = new ArrayList<>(datos.getParticipantes());
 
         if (new HashSet<>(participantes).size() != participantes.size()) {
@@ -460,6 +529,10 @@ public class DeudaService {
         validarPersonaExiste(datos.getPagadorId(), usuarioId);
         for (Long id : participantes) {
             validarPersonaExiste(id, usuarioId);
+        }
+
+        if (!usuario.getPersonaPropiaId().equals(datos.getPagadorId())) {
+            throw error(HttpStatus.BAD_REQUEST, "Solo puedes repartir gastos que has adelantado tú");
         }
 
         // El orden debe coincidir con la vista previa del frontend.
