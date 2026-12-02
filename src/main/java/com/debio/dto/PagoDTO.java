@@ -3,12 +3,14 @@ package com.debio.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Instant;
 
 public class PagoDTO {
 
     private Long id;
     private BigDecimal importe;
     private LocalDate fecha;
+    private Instant fechaHora;
     private Long deudaId;
 
     public PagoDTO(Long id, BigDecimal importe, LocalDate fecha, Long deudaId) {
@@ -28,6 +30,14 @@ public class PagoDTO {
 
     public LocalDate getFecha() {
         return fecha;
+    }
+
+    public Instant getFechaHora() {
+        return fechaHora;
+    }
+
+    public void setFechaHora(Instant fechaHora) {
+        this.fechaHora = fechaHora;
     }
 
     public Long getDeudaId() {

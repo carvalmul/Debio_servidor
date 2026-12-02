@@ -58,6 +58,13 @@ public class CorreoService {
         enviar(email, "Debio · Solicitud de cambio", texto, contenido);
     }
 
+    public void enviarSolicitudPago(String email, String nombre) {
+        String texto = nombre + " ha registrado un pago pendiente de tu confirmación. Revisa Notificaciones: " + frontend;
+        String contenido = "<h2>Confirma un pago</h2><p>" + HtmlUtils.htmlEscape(nombre)
+                + " ha indicado que ha realizado un pago. Confírmalo solo si has recibido el dinero.</p>" + enlace();
+        enviar(email, "Debio · Confirmación de pago", texto, contenido);
+    }
+
     public void enviarAvisoCuenta(String email, String cambio) {
         String texto = "Se ha " + cambio + " en tu cuenta de Debio. Si no reconoces este cambio, protege tu cuenta y recupera tu contraseña desde Debio: " + frontend;
         String contenido = "<h2>Aviso de seguridad</h2><p>Se ha " + HtmlUtils.htmlEscape(cambio)
