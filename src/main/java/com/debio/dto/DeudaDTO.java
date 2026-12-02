@@ -2,6 +2,7 @@
 package com.debio.dto;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 public class DeudaDTO {
 
@@ -13,6 +14,7 @@ public class DeudaDTO {
     private String concepto;
     private BigDecimal importe;
     private boolean pagada;
+    private Instant fechaCreacion;
     private BigDecimal totalPagado;
     private BigDecimal importePendiente;
 
@@ -32,6 +34,14 @@ public class DeudaDTO {
         this.pagada = pagada;
         this.totalPagado = totalPagado;
         this.importePendiente = importePendiente;
+    }
+
+    public Instant getFechaCreacion() {
+        return fechaCreacion;
+    }
+
+    public void setFechaCreacion(Instant fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
     }
 
     public Long getId() {

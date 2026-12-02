@@ -2382,4 +2382,135 @@ class DebioApplicationTests {
         peticionComo(segunda, post("/deudas/compensar")).andExpect(status().isNoContent());
         assertEquals(2, pagoRepository.count());
     }
+
+    @Test
+    void deudorPuedeSolicitarPagoYElAcreedorLoConfirmaUnaSolaVez() throws Exception {
+        SesionPrueba segunda = crearSegundoUsuario();
+        Long amistad = solicitarAmistad(segunda);
+        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad)).andExpect(status().isNoContent());
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+        Long deuda = crearDeuda(contactoAmigo(sesionActual), propia, "40");
+        peticionComo(segunda, post("/deudas/{id}/aceptar", deuda)).andExpect(status().isOk());
+        peticionComo(segunda, get("/deudas/{id}", deuda)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.puedeRegistrarPago").value(true));
+        peticionComo(segunda, post("/deudas/{id}/solicitar-pago", deuda).param("importe", "15"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tipoCambio").value("PAGO"))
+                .andExpect(jsonPath("$.importePropuesto").value(15))
+                .andExpect(jsonPath("$.importePendiente").value(40));
+        comprobarEstadoDeuda(deuda, "40", "0", "40", false);
+        assertEquals(0, pagoRepository.count());
+        String revision = deudaRepository.findById(deuda).orElseThrow().getRevisionPropuesta().toString();
+        peticionComo(segunda, post("/deudas/{id}/responder-cambio", deuda).param("revision", revision).param("accion", "ACEPTAR"))
+                .andExpect(status().isForbidden());
+        peticion(post("/deudas/{id}/pagos", deuda).param("importe", "15")).andExpect(status().isConflict());
+        peticionComo(segunda, post("/deudas/{id}/solicitar-pago", deuda).param("importe", "15"))
+                .andExpect(status().isConflict());
+        peticion(post("/deudas/{id}/responder-cambio", deuda).param("revision", revision).param("accion", "ACEPTAR"))
+                .andExpect(status().isNoContent());
+        comprobarEstadoDeuda(deuda, "40", "15", "25", false);
+        peticionComo(segunda, get("/deudas/{id}", deuda)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.importePendiente").value(25));
+        peticion(post("/deudas/{id}/responder-cambio", deuda).param("revision", revision).param("accion", "ACEPTAR"))
+                .andExpect(status().isConflict());
+        assertEquals(1, pagoRepository.count());
+    }
+
+    @Test
+    void rechazarOCancelarSolicitudDePagoNoModificaSaldo() throws Exception {
+        SesionPrueba segunda = crearSegundoUsuario();
+        Long amistad = solicitarAmistad(segunda);
+        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad)).andExpect(status().isNoContent());
+        Long deuda = crearDeuda(usuario(EMAIL_A).getPersonaPropiaId(), contactoAmigo(sesionActual), "40");
+        peticionComo(segunda, post("/deudas/{id}/aceptar", deuda)).andExpect(status().isOk());
+        peticion(post("/deudas/{id}/solicitar-pago", deuda).param("importe", "15")).andExpect(status().isOk());
+        String revision = deudaRepository.findById(deuda).orElseThrow().getRevisionPropuesta().toString();
+        peticionComo(segunda, post("/deudas/{id}/responder-cambio", deuda).param("revision", revision).param("accion", "RECHAZAR"))
+                .andExpect(status().isNoContent());
+        comprobarEstadoDeuda(deuda, "40", "0", "40", false);
+        peticion(post("/deudas/{id}/solicitar-pago", deuda).param("importe", "20")).andExpect(status().isOk());
+        revision = deudaRepository.findById(deuda).orElseThrow().getRevisionPropuesta().toString();
+        peticion(post("/deudas/{id}/responder-cambio", deuda).param("revision", revision).param("accion", "CANCELAR"))
+                .andExpect(status().isNoContent());
+        comprobarEstadoDeuda(deuda, "40", "0", "40", false);
+        assertEquals(0, pagoRepository.count());
+    }
+
+    @Test
+    void solicitudDePagoValidaImportesYSaldoAlConfirmar() throws Exception {
+        SesionPrueba segunda = crearSegundoUsuario();
+        Long amistad = solicitarAmistad(segunda);
+        peticionComo(segunda, post("/amistades/{id}/aceptar", amistad)).andExpect(status().isNoContent());
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+        Long contacto = contactoAmigo(sesionActual);
+        Long deuda = crearDeuda(contacto, propia, "40");
+        peticionComo(segunda, post("/deudas/{id}/solicitar-pago", deuda).param("importe", "15"))
+                .andExpect(status().isConflict());
+        peticionComo(segunda, post("/deudas/{id}/aceptar", deuda)).andExpect(status().isOk());
+        for (String importe : new String[]{"0", "-1", "40.01", "1.001"}) {
+            peticionComo(segunda, post("/deudas/{id}/solicitar-pago", deuda).param("importe", importe))
+                    .andExpect(status().isBadRequest());
+        }
+        peticion(post("/deudas/{id}/solicitar-pago", deuda).param("importe", "10")).andExpect(status().isForbidden());
+        peticionComo(segunda, post("/deudas/{id}/solicitar-pago", deuda).param("importe", "30")).andExpect(status().isOk());
+        String revision = deudaRepository.findById(deuda).orElseThrow().getRevisionPropuesta().toString();
+        Long opuesta = crearDeuda(propia, contacto, "20");
+        peticionComo(segunda, post("/deudas/{id}/aceptar", opuesta)).andExpect(status().isOk());
+        peticion(post("/deudas/{id}/responder-cambio", deuda).param("revision", revision).param("accion", "ACEPTAR"))
+                .andExpect(status().isConflict());
+        comprobarEstadoDeuda(deuda, "40", "20", "20", false);
+        assertEquals(2, pagoRepository.count());
+        peticion(post("/deudas/{id}/responder-cambio", deuda).param("revision", revision).param("accion", "RECHAZAR"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deudaYPagoGuardanFechaHoraYLaConservanAlEditar() throws Exception {
+        java.time.Instant inicio = java.time.Instant.now().minusSeconds(1);
+        Long deuda = crearDeuda("40");
+        Long pago = registrarPago(deuda, "15");
+        deudaRepository.flush();
+        pagoRepository.flush();
+        java.time.Instant creacion = deudaRepository.findById(deuda).orElseThrow().getFechaCreacion();
+        java.time.Instant fechaHora = pagoRepository.findById(pago).orElseThrow().getFechaHora();
+        assertNotNull(creacion);
+        assertNotNull(fechaHora);
+        assertFalse(creacion.isBefore(inicio));
+        assertFalse(fechaHora.isBefore(creacion));
+        assertFalse(fechaHora.isAfter(java.time.Instant.now().plusSeconds(1)));
+        peticion(get("/deudas/{id}", deuda)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fechaCreacion").isString());
+        peticion(get("/deudas/{id}/pagos", deuda)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].fechaHora").isString());
+        peticion(put("/deudas/{id}/pagos/{pagoId}", deuda, pago).param("importe", "20"))
+                .andExpect(status().isOk());
+        assertEquals(fechaHora, pagoRepository.findById(pago).orElseThrow().getFechaHora());
+        assertEquals(creacion, deudaRepository.findById(deuda).orElseThrow().getFechaCreacion());
+    }
+
+    @Test
+    void pagoAntiguoConservaFechaSinInventarHora() throws Exception {
+        Long deuda = crearDeuda("40");
+        com.debio.model.Pago antiguo = new com.debio.model.Pago();
+        antiguo.setDeudaId(deuda);
+        antiguo.setImporte(new java.math.BigDecimal("15"));
+        antiguo.setFecha(java.time.LocalDate.of(2026, 11, 30));
+        pagoRepository.saveAndFlush(antiguo);
+        peticion(get("/deudas/{id}/pagos", deuda)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].fecha").value("2026-11-30"))
+                .andExpect(jsonPath("$[0].fechaHora").doesNotExist());
+    }
+
+    @Test
+    void movimientosDeUnaCompensacionGuardanLaMismaFechaHora() throws Exception {
+        Long propia = usuario(EMAIL_A).getPersonaPropiaId();
+        Long maria = crearPersona("María");
+        crearDeuda(maria, propia, "13");
+        crearDeuda(propia, maria, "12");
+        pagoRepository.flush();
+        var movimientos = pagoRepository.findAll();
+        assertEquals(2, movimientos.size());
+        assertNotNull(movimientos.get(0).getFechaHora());
+        assertEquals(movimientos.get(0).getFechaHora(), movimientos.get(1).getFechaHora());
+        assertEquals(movimientos.get(0).getCompensacionId(), movimientos.get(1).getCompensacionId());
+    }
 }

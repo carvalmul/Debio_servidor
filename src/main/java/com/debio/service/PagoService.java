@@ -163,6 +163,7 @@ public class PagoService {
                 pago.getFecha(),
                 pago.getDeudaId()
         );
+        dto.setFechaHora(pago.getFechaHora());
         dto.setTipo(pago.getTipo());
         dto.setCompensacionId(pago.getCompensacionId());
         return dto;

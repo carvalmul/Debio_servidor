@@ -1,6 +1,8 @@
 package com.debio.model;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -34,6 +36,9 @@ public class Deuda {
 
     private boolean pagada;
 
+    // Nulo en las deudas antiguas, cuya fecha de creación no se guardaba.
+    private Instant fechaCreacion;
+
     public Deuda() {
     }
 
@@ -46,6 +51,11 @@ public class Deuda {
         this.personaAcreedoraId = personaAcreedoraId;
         this.concepto = concepto;
         this.importe = importe;
+        this.fechaCreacion = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    public Instant getFechaCreacion() {
+        return fechaCreacion;
     }
 
     public Long getId() {

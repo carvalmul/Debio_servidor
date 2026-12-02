@@ -3,6 +3,9 @@ package com.debio.model;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,15 +31,23 @@ public class Pago {
 
     private LocalDate fecha;
 
+    // Nulo en pagos anteriores a la actualización: no se conoce su hora.
+    private Instant fechaHora;
+
     private Long deudaId;
 
     public Pago() {
     }
 
     public Pago(BigDecimal importe, Long deudaId) {
+        this(importe, deudaId, Instant.now());
+    }
+
+    public Pago(BigDecimal importe, Long deudaId, Instant fechaHora) {
         this.importe = importe;
         this.deudaId = deudaId;
-        this.fecha = LocalDate.now();
+        this.fechaHora = fechaHora.truncatedTo(ChronoUnit.MILLIS);
+        this.fecha = this.fechaHora.atOffset(ZoneOffset.UTC).toLocalDate();
     }
 
     public Long getId() {
@@ -61,6 +72,10 @@ public class Pago {
 
     public void setFecha(LocalDate fecha) {
         this.fecha = fecha;
+    }
+
+    public Instant getFechaHora() {
+        return fechaHora;
     }
 
     public Long getDeudaId() {

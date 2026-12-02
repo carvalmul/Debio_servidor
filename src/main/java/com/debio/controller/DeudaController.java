@@ -146,6 +146,11 @@ public class DeudaController {
         return deudaService.solicitarCambio(id, null, true);
     }
 
+    @PostMapping("/deudas/{id}/solicitar-pago")
+    public DeudaDTO solicitarPago(@PathVariable Long id, @RequestParam BigDecimal importe) {
+        return deudaService.solicitarPago(id, importe);
+    }
+
     @PostMapping("/deudas/{id}/responder-cambio")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void responderCambio(@PathVariable Long id, @RequestParam Long revision, @RequestParam String accion) {

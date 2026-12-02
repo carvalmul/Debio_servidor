@@ -1,6 +1,7 @@
 package com.debio.service;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -219,16 +220,53 @@ public class DeudaService {
             deuda.solicitarCambio(usuario.getId(), "EDITAR", datos.getConcepto(), datos.getImporte());
         }
         deudaRepository.saveAndFlush(deuda);
+        avisarCambio(amistad, usuario, false);
+        return convertirADTO(deuda, usuario);
+    }
+
+    @Transactional
+    public DeudaDTO solicitarPago(Long id, BigDecimal importe) {
+        Usuario usuario = usuarioService.bloquearUsuarioActual();
+        Deuda deuda = obtenerDeudaVisible(id);
+        if (deuda.getAmistadId() == null) {
+            throw error(HttpStatus.CONFLICT, "Los pagos privados se registran directamente");
+        }
+        Amistad amistad = amistadService.bloquear(deuda.getAmistadId(), usuario.getId());
+        entityManager.refresh(deuda);
+        if (!usuario.getId().equals(deuda.getUsuarioDeudorId())) {
+            throw error(HttpStatus.FORBIDDEN, "Solo el deudor puede solicitar confirmar un pago");
+        }
+        if (!"ACEPTADA".equals(deuda.getEstadoCompartida()) || deuda.getTipoCambio() != null) {
+            throw error(HttpStatus.CONFLICT, "La deuda debe estar aceptada y sin solicitudes pendientes");
+        }
+        if (importe == null || importe.signum() <= 0 || importe.scale() > 2
+                || (long) importe.precision() - importe.scale() > 17) {
+            throw error(HttpStatus.BAD_REQUEST, "Introduce un importe positivo válido, con hasta dos decimales");
+        }
+        BigDecimal pendiente = deuda.getImporte().subtract(totalPagadoInterno(id));
+        if (importe.compareTo(pendiente) > 0) {
+            throw error(HttpStatus.BAD_REQUEST, "El pago supera el importe pendiente");
+        }
+        deuda.solicitarCambio(usuario.getId(), "PAGO", null, importe);
+        deudaRepository.saveAndFlush(deuda);
+        avisarCambio(amistad, usuario, true);
+        return convertirADTO(deuda, usuario);
+    }
+
+    private void avisarCambio(Amistad amistad, Usuario usuario, boolean pago) {
         String email = amistadService.buscarUsuario(amistad.otroUsuario(usuario.getId())).getEmail();
         String nombre = usuario.getNombre();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                try { correoService.enviarCambioDeuda(email, nombre); }
-                catch (RuntimeException e) { LOGGER.warn("No se pudo enviar el aviso de cambio de deuda"); }
+                try {
+                    if (pago) correoService.enviarSolicitudPago(email, nombre);
+                    else correoService.enviarCambioDeuda(email, nombre);
+                } catch (RuntimeException e) {
+                    LOGGER.warn("No se pudo enviar el aviso de cambio de deuda");
+                }
             }
         });
-        return convertirADTO(deuda, usuario);
     }
 
     @Transactional
@@ -258,12 +296,27 @@ public class DeudaService {
                 return;
             }
             BigDecimal pagado = totalPagadoInterno(id);
-            if (deuda.getImportePropuesto().compareTo(pagado) < 0) {
-                throw error(HttpStatus.CONFLICT, "Hay pagos nuevos. Rechaza o cancela la solicitud");
+            if ("PAGO".equals(deuda.getTipoCambio())) {
+                if (!usuario.getId().equals(deuda.getUsuarioAcreedorId())) {
+                    throw error(HttpStatus.FORBIDDEN, "Solo el acreedor puede confirmar el pago");
+                }
+                BigDecimal importe = deuda.getImportePropuesto();
+                BigDecimal pendiente = deuda.getImporte().subtract(pagado);
+                if (importe.signum() <= 0 || importe.compareTo(pendiente) > 0) {
+                    throw error(HttpStatus.CONFLICT, "El saldo ha cambiado. Rechaza o cancela la solicitud");
+                }
+                pagoRepository.saveAndFlush(new Pago(importe, id));
+                deuda.setPagada(importe.compareTo(pendiente) == 0);
+            } else if ("EDITAR".equals(deuda.getTipoCambio())) {
+                if (deuda.getImportePropuesto().compareTo(pagado) < 0) {
+                    throw error(HttpStatus.CONFLICT, "Hay pagos nuevos. Rechaza o cancela la solicitud");
+                }
+                deuda.setConcepto(deuda.getConceptoPropuesto());
+                deuda.setImporte(deuda.getImportePropuesto());
+                deuda.setPagada(pagado.compareTo(deuda.getImporte()) == 0);
+            } else {
+                throw error(HttpStatus.CONFLICT, "Tipo de solicitud desconocido");
             }
-            deuda.setConcepto(deuda.getConceptoPropuesto());
-            deuda.setImporte(deuda.getImportePropuesto());
-            deuda.setPagada(pagado.compareTo(deuda.getImporte()) == 0);
         }
         deuda.limpiarCambio();
         deudaRepository.saveAndFlush(deuda);
@@ -372,14 +425,15 @@ public class DeudaService {
                 BigDecimal cantidad = pendienteA.min(pendienteB);
                 if (cantidad.signum() <= 0) continue;
                 String referencia = UUID.randomUUID().toString();
-                registrarCompensacion(a, cantidad, referencia, pendienteA);
-                registrarCompensacion(b, cantidad, referencia, pendienteB);
+                Instant fechaHora = Instant.now();
+                registrarCompensacion(a, cantidad, referencia, pendienteA, fechaHora);
+                registrarCompensacion(b, cantidad, referencia, pendienteB, fechaHora);
             }
         }
     }
 
-    private void registrarCompensacion(Deuda deuda, BigDecimal importe, String referencia, BigDecimal pendiente) {
-        Pago pago = new Pago(importe, deuda.getId());
+    private void registrarCompensacion(Deuda deuda, BigDecimal importe, String referencia, BigDecimal pendiente, Instant fechaHora) {
+        Pago pago = new Pago(importe, deuda.getId(), fechaHora);
         pago.setTipo("COMPENSACION");
         pago.setCompensacionId(referencia);
         pagoRepository.save(pago);
@@ -451,6 +505,9 @@ public class DeudaService {
                 throw error(HttpStatus.FORBIDDEN, "Solo el acreedor puede registrar un pago recibido");
             }
             if (modificar) throw error(HttpStatus.CONFLICT, "Los pagos compartidos conservan su historial");
+            if ("PAGO".equals(deuda.getTipoCambio())) {
+                throw error(HttpStatus.CONFLICT, "Responde primero a la solicitud de pago pendiente");
+            }
         }
         return deuda;
     }
@@ -490,6 +547,7 @@ public class DeudaService {
         BigDecimal pendiente = deuda.getImporte().subtract(total).max(BigDecimal.ZERO);
         DeudaDTO dto = new DeudaDTO(deuda.getId(), deudorId, acreedorId, deudor.getNombre(), acreedor.getNombre(),
                 deuda.getConcepto(), deuda.getImporte(), deuda.isPagada(), total, pendiente);
+        dto.setFechaCreacion(deuda.getFechaCreacion());
         dto.setCompartida(compartida);
         if (!compartida && tieneCompensaciones(deuda.getId())) dto.setPuedeEliminar(false);
         if (compartida) {
@@ -500,7 +558,11 @@ public class DeudaService {
             dto.setPuedeAceptar(!creador && "PENDIENTE".equals(dto.getEstado()));
             dto.setPuedeEditar(creador && "PENDIENTE".equals(dto.getEstado()));
             dto.setPuedeEliminar(creador && !aceptada);
-            dto.setPuedeRegistrarPago(aceptada && usuario.getId().equals(deuda.getUsuarioAcreedorId()));
+            // El deudor solicita confirmar el pago; el acreedor puede registrarlo directamente.
+            boolean acreedorActual = usuario.getId().equals(deuda.getUsuarioAcreedorId());
+            dto.setPuedeRegistrarPago(aceptada && pendiente.signum() > 0
+                    && !"PAGO".equals(deuda.getTipoCambio())
+                    && (acreedorActual || deuda.getTipoCambio() == null));
             boolean cambio = deuda.getTipoCambio() != null;
             boolean solicitante = usuario.getId().equals(deuda.getSolicitanteCambioId());
             dto.configurarCambio(aceptada && !cambio, aceptada && !cambio && total.signum() == 0,
